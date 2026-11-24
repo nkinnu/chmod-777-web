@@ -1,1 +1,9 @@
 @import 'tailwindcss';
+
+/* Brand colors */
+@theme {
+  --color-primary: #c9ff55;
+  --color-dark: #18231c;
+  --color-background: #f4f6f1;
+  --color-accent: #ff836d;
+}
