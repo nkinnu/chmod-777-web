@@ -71,6 +71,7 @@ function TopNav({
           className="inline-flex cursor-pointer items-center justify-center rounded-md p-2 text-white transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
         >
           {isMenuOpen ? (
+            // Generoitu svg koodi burger-nappi ja X -nappi.
             <svg
               aria-hidden="true"
               className="h-6 w-6"
