@@ -63,7 +63,7 @@ function CustomerDashboard() {
           <h3 className="text-xl font-bold">MoveIT-jäsenyys</h3>
           <p className="text-green-700 mt-2">Aktiivinen</p>
           <p className="mb-4">Jäsenyytesi on voimassa.</p>
-          <Button to="/asiakas/jasenyys">Tarkastele jäsenyyttä</Button>
+          <Button to="/asiakas/jasenyys">Hallinnoi jäsenyyttä</Button>
         </div>
       </section>
     </div>

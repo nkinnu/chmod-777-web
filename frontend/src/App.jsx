@@ -3,6 +3,7 @@ import Button from './components/Button';
 import TopNav from './components/TopNav';
 import CustomerLayout from './components/CustomerLayout';
 import CustomerDashboard from './views/CustomerDashboard';
+import BookWorkout from './views/BookWorkout';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -55,7 +56,7 @@ function App() {
 
         <Route path="/asiakas" element={<CustomerLayout />}>
           <Route index element={<CustomerDashboard />} />
-          <Route path="varaa" element={<h1>Varaa tunti</h1>} />
+          <Route path="varaa" element={<BookWorkout />} />
           <Route path="aikataulu" element={<h1>Minun aikatauluni</h1>} />
           <Route path="varauskori" element={<h1>Varauskori</h1>} />
           <Route path="jasenyys" element={<h1>Jäsenyyteni</h1>} />
