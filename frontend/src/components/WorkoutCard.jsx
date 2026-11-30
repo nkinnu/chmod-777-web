@@ -1,0 +1,60 @@
+import Button from './Button';
+
+/**
+ * Displays the information of a workout
+ *
+ * @param {Object} props - Component props.
+ * @param {Object} props.workout - Workout information.
+ * @param {boolean} props.selected - Whether the workout is selected.
+ * @param {Function} props.onBook - Workout selection handler.
+ * @returns Workout card component.
+ */
+function WorkoutCard({workout, selected, onBook}) {
+  return (
+    <article className="flex flex-col md:flex-row bg-white rounded-lg shadow-sm overflow-hidden">
+      <div
+        className={`${workout.color} md:w-40 p-6 flex items-center justify-center`}
+      >
+        <p className="font-bold">{workout.category}</p>
+      </div>
+      <div className="p-6 text-center">
+        <p>{workout.day}</p>
+        <p className="text-2xl font-bold">{workout.date}</p>
+      </div>
+      <div className="flex-1 p-6">
+        <h2 className="text-xl font-bold mb-2">{workout.name}</h2>
+        <p className="mb-2">{workout.description}</p>
+        <p>
+          {workout.time} - {workout.duration} min - {workout.location}
+        </p>
+        <p>Ohjaaja: {workout.instructor}</p>
+      </div>
+      <div className="flex flex-col justify-center items-center gap-3 p-6">
+        {workout.booked ? (
+          <>
+            <p className="text-green-700">Varaus vahvistettu.</p>
+            <Button to="/asiakas/aikataulu">Tarkastele</Button>
+          </>
+        ) : (
+          <>
+            <p
+              className={
+                workout.spotsLeft <= 3 ? 'text-red-600' : 'text-green-700'
+              }
+            >
+              {workout.spotsLeft} paikkaa jäljellä
+            </p>
+            <Button
+              onClick={() => onBook(workout.id)}
+              disabled={selected || workout.spotsLeft === 0}
+            >
+              {selected ? 'Valittu' : 'Varaa'}
+            </Button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export default WorkoutCard;

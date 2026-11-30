@@ -26,7 +26,7 @@ function CustomerDashboard() {
             <p className="text-2xl font-bold">{upcomingBooking.date}</p>
           </div>
           <div className="p-6">
-            <h2 className="text-x1 font-bold">{upcomingBooking.name}</h2>
+            <h2 className="text-xl font-bold">{upcomingBooking.name}</h2>
             <p>
               {upcomingBooking.time} - {upcomingBooking.duration} min
             </p>
@@ -63,7 +63,7 @@ function CustomerDashboard() {
           <h3 className="text-xl font-bold">MoveIT-jäsenyys</h3>
           <p className="text-green-700 mt-2">Aktiivinen</p>
           <p className="mb-4">Jäsenyytesi on voimassa.</p>
-          <Button to="/asiakas/jasenyys">Tarkastele jäsenyyttä</Button>
+          <Button to="/asiakas/jasenyys">Hallinnoi jäsenyyttä</Button>
         </div>
       </section>
     </div>

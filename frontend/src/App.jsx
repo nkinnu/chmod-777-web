@@ -1,8 +1,12 @@
 import {BrowserRouter, Route, Routes, Outlet} from 'react-router';
+import {useState} from 'react';
+import initialWorkouts from './data/workouts';
+import BookingCart from './views/BookingCart';
 import Button from './components/Button';
 import TopNav from './components/TopNav';
 import CustomerLayout from './components/CustomerLayout';
 import CustomerDashboard from './views/CustomerDashboard';
+import BookWorkout from './views/BookWorkout';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -12,6 +16,47 @@ const topNavLinks = [
 ];
 
 function App() {
+  const [workouts, setWorkouts] = useState(initialWorkouts);
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  /**
+   * Selects a workout for booking.
+   *
+   * @param {number} id - Workout ID.
+   */
+  function selectWorkout(id) {
+    setSelectedIds((ids) => [...ids, id]);
+  }
+
+  /**
+   * Removes a workout from the booking cart
+   *
+   * @param {number} id - Workout ID.
+   */
+  function removeWorkout(id) {
+    setSelectedIds((ids) => ids.filter((selectedId) => selectedId !== id));
+  }
+
+  /**
+   * Confirms the selected workouts.
+   */
+  function confirmBookings() {
+    const updatedWorkouts = workouts.map((workout) => {
+      if (selectedIds.includes(workout.id)) {
+        return {
+          ...workout,
+          booked: true,
+          spotsLeft: workout.spotsLeft - 1,
+        };
+      }
+
+      return workout;
+    });
+
+    setWorkouts(updatedWorkouts);
+    setSelectedIds([]);
+  }
+
   return (
     <BrowserRouter>
       <Routes>
@@ -55,9 +100,29 @@ function App() {
 
         <Route path="/asiakas" element={<CustomerLayout />}>
           <Route index element={<CustomerDashboard />} />
-          <Route path="varaa" element={<h1>Varaa tunti</h1>} />
+          <Route
+            path="varaa"
+            element={
+              <BookWorkout
+                workouts={workouts}
+                selectedIds={selectedIds}
+                onBook={selectWorkout}
+              />
+            }
+          />
           <Route path="aikataulu" element={<h1>Minun aikatauluni</h1>} />
-          <Route path="varauskori" element={<h1>Varauskori</h1>} />
+          <Route
+            path="varauskori"
+            element={
+              <BookingCart
+                workouts={workouts.filter((workout) =>
+                  selectedIds.includes(workout.id)
+                )}
+                onRemove={removeWorkout}
+                onConfirm={confirmBookings}
+              />
+            }
+          />
           <Route path="jasenyys" element={<h1>Jäsenyyteni</h1>} />
         </Route>
       </Routes>
