@@ -26,7 +26,7 @@ function CustomerDashboard() {
             <p className="text-2xl font-bold">{upcomingBooking.date}</p>
           </div>
           <div className="p-6">
-            <h2 className="text-x1 font-bold">{upcomingBooking.name}</h2>
+            <h2 className="text-xl font-bold">{upcomingBooking.name}</h2>
             <p>
               {upcomingBooking.time} - {upcomingBooking.duration} min
             </p>
