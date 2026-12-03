@@ -7,6 +7,7 @@ import TopNav from './components/TopNav';
 import CustomerLayout from './components/CustomerLayout';
 import CustomerDashboard from './views/CustomerDashboard';
 import BookWorkout from './views/BookWorkout';
+import CustomerSchedule from './views/CustomerSchedule';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -57,6 +58,27 @@ function App() {
     setSelectedIds([]);
   }
 
+  /**
+   * Cancels a confirmed booking.
+   *
+   * @param {number} id - Workout ID.
+   */
+  function cancelBooking(id) {
+    const updatedWorkouts = workouts.map((workout) => {
+      if (workout.id === id && workout.booked) {
+        return {
+          ...workout,
+          booked: false,
+          spotsLeft: workout.spotsLeft + 1,
+        };
+      }
+
+      return workout;
+    });
+
+    setWorkouts(updatedWorkouts);
+  }
+
   return (
     <BrowserRouter>
       <Routes>
@@ -99,7 +121,7 @@ function App() {
         </Route>
 
         <Route path="/asiakas" element={<CustomerLayout />}>
-          <Route index element={<CustomerDashboard />} />
+          <Route index element={<CustomerDashboard workouts={workouts} />} />
           <Route
             path="varaa"
             element={
@@ -110,7 +132,12 @@ function App() {
               />
             }
           />
-          <Route path="aikataulu" element={<h1>Minun aikatauluni</h1>} />
+          <Route
+            path="aikataulu"
+            element={
+              <CustomerSchedule workouts={workouts} onCancel={cancelBooking} />
+            }
+          />
           <Route
             path="varauskori"
             element={

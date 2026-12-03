@@ -1,41 +1,47 @@
 import Button from '../components/Button';
 
-// MOCK DATA
-const upcomingBooking = {
-  name: 'BodyPump',
-  day: 'Tiistai',
-  date: '1.12.',
-  time: '17.00-18.00',
-  duration: 60,
-  location: 'Helsinki',
-};
-
 /**
  * Displays the customers dashboard.
  *
+ * @param {Object} props - Component props.
+ * @param {Array} props.workouts - Workout.information.
  * @returns Customer dashboard view.
  */
-function CustomerDashboard() {
+function CustomerDashboard({workouts}) {
+  const bookedWorkouts = workouts.filter((workout) => workout.booked);
+
   return (
     <div className="space-y-8">
       <section>
         <h1 className="text-3xl font-bold mb-6">Tulevat varauksesi</h1>
-        <div className="flex overflow-hidden rounded-lg bg-white shadow-sm">
-          <div className="bg-primary p-6 text-center">
-            <p>{upcomingBooking.day}</p>
-            <p className="text-2xl font-bold">{upcomingBooking.date}</p>
-          </div>
-          <div className="p-6">
-            <h2 className="text-xl font-bold">{upcomingBooking.name}</h2>
-            <p>
-              {upcomingBooking.time} - {upcomingBooking.duration} min
-            </p>
-            <p>{upcomingBooking.location}</p>
-            <p className="text-green-700 mt-2">Varaus vahvistettu</p>
-          </div>
+
+        {bookedWorkouts.length === 0 && (
+          <p>Sinulla ei ole varattuja tunteja.</p>
+        )}
+
+        <div className="space-y-4">
+          {bookedWorkouts.map((workout) => (
+            <div
+              key={workout.id}
+              className="flex overflow-hidden rounded-lg bg-white shadow-sm"
+            >
+              <div className="bg-primary w-32 shrink-0 p-4 text-center flex flex-col justify-center">
+                <p>{workout.day}</p>
+                <p className="text-2xl font-bold">{workout.date}</p>
+              </div>
+              <div className="p-6">
+                <h2 className="text-xl font-bold">{workout.name}</h2>
+                <p>
+                  {workout.time} - {workout.duration} min
+                </p>
+                <p>{workout.location}</p>
+                <p className="text-green-700 mt-2">Varaus vahvistettu</p>
+              </div>
+            </div>
+          ))}
         </div>
         <div className="flex justify-end mt-4">
-          <Button to="/asiakas/aikataulu">Näytä kaikki varaukset</Button>
+          <Button to="/asiakas/aikataulu">Näytä aikataulu</Button>
         </div>
       </section>
 
