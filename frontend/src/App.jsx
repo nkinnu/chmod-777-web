@@ -8,6 +8,7 @@ import CustomerLayout from './components/CustomerLayout';
 import CustomerDashboard from './views/CustomerDashboard';
 import BookWorkout from './views/BookWorkout';
 import CustomerSchedule from './views/CustomerSchedule';
+import CustomerMembership from './views/CustomerMembership';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -19,6 +20,7 @@ const topNavLinks = [
 function App() {
   const [workouts, setWorkouts] = useState(initialWorkouts);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [currentMembership, setCurrentMembership] = useState(null);
 
   /**
    * Selects a workout for booking.
@@ -121,7 +123,15 @@ function App() {
         </Route>
 
         <Route path="/asiakas" element={<CustomerLayout />}>
-          <Route index element={<CustomerDashboard workouts={workouts} />} />
+          <Route
+            index
+            element={
+              <CustomerDashboard
+                workouts={workouts}
+                currentMembership={currentMembership}
+              />
+            }
+          />
           <Route
             path="varaa"
             element={
@@ -150,7 +160,15 @@ function App() {
               />
             }
           />
-          <Route path="jasenyys" element={<h1>Jäsenyyteni</h1>} />
+          <Route
+            path="jasenyys"
+            element={
+              <CustomerMembership
+                currentMembership={currentMembership}
+                onSelect={setCurrentMembership}
+              />
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>
