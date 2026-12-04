@@ -5,9 +5,10 @@ import Button from '../components/Button';
  *
  * @param {Object} props - Component props.
  * @param {Array} props.workouts - Workout.information.
+ * @param {Object} props.currentMembership - Current membership.
  * @returns Customer dashboard view.
  */
-function CustomerDashboard({workouts}) {
+function CustomerDashboard({workouts, currentMembership}) {
   const bookedWorkouts = workouts.filter((workout) => workout.booked);
 
   return (
@@ -66,9 +67,23 @@ function CustomerDashboard({workouts}) {
       <section>
         <h2 className="text-2xl font-bold mb-4">Jäsenyys</h2>
         <div className="bg-white rounded-lg shadow-sm p-6">
-          <h3 className="text-xl font-bold">MoveIT-jäsenyys</h3>
-          <p className="text-green-700 mt-2">Aktiivinen</p>
-          <p className="mb-4">Jäsenyytesi on voimassa.</p>
+          {currentMembership ? (
+            <>
+              <h3 className="text-xl font-bold">
+                {currentMembership.name}-jäsenyys
+              </h3>
+              <p className="text-green-700 mt-2">Aktiivinen</p>
+              <p className="mb-4">Jäsenyytesi on voimassa.</p>
+            </>
+          ) : (
+            <>
+              <h3 className="text-xl font-bold">Kokeilujakso</h3>
+              <p className="mb-4">
+                Sinulla ei ole vielä aktiivista jäsenyyttä.
+              </p>
+            </>
+          )}
+
           <Button to="/asiakas/jasenyys">Hallinnoi jäsenyyttä</Button>
         </div>
       </section>
