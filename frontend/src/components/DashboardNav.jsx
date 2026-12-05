@@ -24,6 +24,7 @@ function DashboardNav({actionLabel, actionTo}) {
         <Button variant="light" disabled>
           Profiili
         </Button>
+        <Button to="/">Kirjaudu ulos</Button>
       </nav>
     </header>
   );
