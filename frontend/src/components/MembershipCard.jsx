@@ -7,9 +7,15 @@ import Button from './Button';
  * @param {Object} props.membership - Membership information.
  * @param {boolean} props.selected - Whether the membership is selected.
  * @param {Function} props.onSelect - Membership selection handler.
+ * @param {string} props.buttonText - Button label.
  * @returns Membership card component.
  */
-function MembershipCard({membership, selected, onSelect}) {
+function MembershipCard({
+  membership,
+  selected,
+  onSelect,
+  buttonText = 'Valitse jäsenyys',
+}) {
   return (
     <article className="flex flex-col bg-white rounded-lg shadow-sm p-6">
       <h2 className="text-2xl font-bold mb-4">{membership.name}</h2>
@@ -25,7 +31,7 @@ function MembershipCard({membership, selected, onSelect}) {
         onClick={() => onSelect(membership)}
         disabled={selected}
       >
-        {selected ? 'Nykyinen jäsenyys' : 'Valitse jäsenyys'}
+        {selected ? 'Nykyinen jäsenyys' : buttonText}
       </Button>
     </article>
   );

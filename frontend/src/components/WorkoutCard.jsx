@@ -7,9 +7,10 @@ import Button from './Button';
  * @param {Object} props.workout - Workout information.
  * @param {boolean} props.selected - Whether the workout is selected.
  * @param {Function} props.onBook - Workout selection handler.
+ * @param {boolean} props.isPublic - Whether the card is displayed on a public page.
  * @returns Workout card component.
  */
-function WorkoutCard({workout, selected, onBook}) {
+function WorkoutCard({workout, selected, onBook, isPublic = false}) {
   return (
     <article className="flex flex-col md:flex-row bg-white rounded-lg shadow-sm overflow-hidden">
       <div
@@ -30,7 +31,7 @@ function WorkoutCard({workout, selected, onBook}) {
         <p>Ohjaaja: {workout.instructor}</p>
       </div>
       <div className="flex flex-col justify-center items-center gap-3 p-6">
-        {workout.booked ? (
+        {workout.booked && !isPublic ? (
           <>
             <p className="text-green-700">Varaus vahvistettu.</p>
             <Button to="/asiakas/aikataulu">Tarkastele</Button>
@@ -48,7 +49,7 @@ function WorkoutCard({workout, selected, onBook}) {
               onClick={() => onBook(workout.id)}
               disabled={selected || workout.spotsLeft === 0}
             >
-              {selected ? 'Valittu' : 'Varaa'}
+              {isPublic ? 'Ilmoittaudu' : selected ? 'Valittu' : 'Varaa'}
             </Button>
           </>
         )}
