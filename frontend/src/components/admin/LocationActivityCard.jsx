@@ -73,7 +73,7 @@ function LocationActivityCard({
             Math.round((metrics.visitorsToday / metrics.dailyCapacity) * 100)
           );
           const bannerBadge = getBannerBadge(bannersBySlug[loc.slug]);
-          const tvUrl = getLocationInfoScreenUrl(loc.slug, true);
+          const tvUrl = getLocationInfoScreenUrl(loc, true);
 
           return (
             <article

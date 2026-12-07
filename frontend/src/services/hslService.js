@@ -3,6 +3,8 @@ import {
   MOCK_HSL_DEPARTURE_TEMPLATES,
   MOCK_HSL_STOP_CATALOG,
 } from '../data/infoscreen';
+import {apiRequest} from './apiClient';
+import {resolveLocationIdFromToken} from './infoscreenService';
 
 const DEFAULT_FALLBACK_DEPARTURES = [
   {line: '500', mode: 'BUS', headsign: 'Itäkeskus', offsetMinutes: 4, realtime: true},
@@ -12,14 +14,23 @@ const DEFAULT_FALLBACK_DEPARTURES = [
 ];
 
 /**
- * Checks whether a Fetch Response contains JSON payload (guards against SPA HTML fallback).
+ * Infers HSL transport mode badge from line code when backend omits route mode.
  *
- * @param {Response} response - Fetch response object.
- * @returns {boolean} True when response is JSON.
+ * @param {string} line - Route short name (e.g. 'M1', 'A', '550', '20').
+ * @returns {'BUS' | 'TRAM' | 'SUBWAY' | 'RAIL'} Inferred mode.
  */
-function isJsonResponse(response) {
-  const contentType = response.headers.get('content-type') || '';
-  return contentType.toLowerCase().includes('application/json');
+function inferTransitMode(line = '') {
+  const upper = String(line).toUpperCase();
+  if (upper.startsWith('M')) {
+    return 'SUBWAY';
+  }
+  if (/^[A-Z]$/.test(upper)) {
+    return 'RAIL';
+  }
+  if (['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '13', '15', '550'].includes(upper)) {
+    return 'TRAM';
+  }
+  return 'BUS';
 }
 
 /**
@@ -67,11 +78,11 @@ function buildMockDepartures(stops, count) {
 }
 
 /**
- * Fetches upcoming HSL departures for a location's configured stops via the same-origin backend API.
- * Falls back automatically to dynamic mock departures when the backend endpoint is not yet deployed.
+ * Fetches upcoming HSL departures from GET /api/v1/transit/:locationId.
+ * Falls back automatically to dynamic mock departures when the backend or HSL key is unavailable.
  *
  * @param {string} screenToken - Location's opaque infoscreen token.
- * @param {Array<Object>} fallbackStops - Stop metadata used for mock fallback.
+ * @param {Array<Object>} fallbackStops - Stop metadata used for mock fallback and 2nd stop.
  * @param {Object} [options] - Optional request settings.
  * @param {number} [options.numberOfDepartures=5] - Number of departures per stop.
  * @param {AbortSignal} [options.signal] - Optional abort signal.
@@ -82,28 +93,52 @@ export async function fetchStopDepartures(
   fallbackStops = [],
   {numberOfDepartures = 5, signal} = {}
 ) {
-  const safeToken = encodeURIComponent(screenToken);
-  const url = `/api/infoscreen/${safeToken}/departures?count=${numberOfDepartures}`;
+  const locationId = resolveLocationIdFromToken(screenToken);
 
-  try {
-    const response = await fetch(url, {
-      headers: {Accept: 'application/json'},
+  if (locationId) {
+    const res = await apiRequest(`/transit/${locationId}`, {
       signal,
+      auth: false,
     });
 
-    if (response.ok && isJsonResponse(response)) {
-      const payload = await response.json();
-      if (Array.isArray(payload.stops)) {
-        return {
-          source: payload.source || 'live',
-          updatedAt: payload.updatedAt || new Date().toISOString(),
-          stops: payload.stops.slice(0, MAX_HSL_STOPS),
-        };
+    if (res.online && res.ok && res.data && Array.isArray(res.data.departures)) {
+      const nowEpoch = Math.floor(Date.now() / 1000);
+      const primaryStopMeta = fallbackStops[0] || {};
+      const liveStop = {
+        gtfsId: primaryStopMeta.gtfsId || `live-${locationId}`,
+        name: res.data.stop_name || primaryStopMeta.name || 'HSL-pysäkki',
+        code: primaryStopMeta.code || '',
+        platformCode: primaryStopMeta.platformCode || null,
+        departures: res.data.departures
+          .slice(0, numberOfDepartures)
+          .map((dep) => ({
+            line: dep.line,
+            mode: dep.mode || inferTransitMode(dep.line),
+            headsign: dep.destination || dep.headsign || '',
+            departureEpoch: nowEpoch + (dep.minutes_until || 0) * 60,
+            minutesUntil: dep.minutes_until,
+            realtime: Boolean(dep.realtime),
+            delaySeconds: 0,
+          })),
+      };
+
+      const stops = [liveStop];
+      // Preserve optional 2nd stop from local mock until backend stores hsl_stop_id_2
+      if (fallbackStops.length > 1) {
+        const secondaryMock = buildMockDepartures(
+          [fallbackStops[1]],
+          numberOfDepartures
+        );
+        if (secondaryMock.stops[0]) {
+          stops.push(secondaryMock.stops[0]);
+        }
       }
-    }
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw error;
+
+      return {
+        source: 'live',
+        updatedAt: new Date().toISOString(),
+        stops: stops.slice(0, MAX_HSL_STOPS),
+      };
     }
   }
 
@@ -111,8 +146,7 @@ export async function fetchStopDepartures(
 }
 
 /**
- * Searches HSL stops via the backend proxy (/api/hsl/stops) for future admin/frontdesk use.
- * Falls back to a local mock stop catalog when the backend is unavailable.
+ * Searches HSL stops via backend proxy (when available) or local stop catalog fallback.
  *
  * @param {string} query - Stop name or short code query.
  * @param {Object} [options] - Optional request settings.
@@ -125,25 +159,12 @@ export async function searchHslStops(query, {signal} = {}) {
     return {source: 'mock', stops: []};
   }
 
-  try {
-    const response = await fetch(
-      `/api/hsl/stops?q=${encodeURIComponent(trimmed)}`,
-      {
-        headers: {Accept: 'application/json'},
-        signal,
-      }
-    );
-
-    if (response.ok && isJsonResponse(response)) {
-      const payload = await response.json();
-      if (Array.isArray(payload.stops)) {
-        return {source: 'live', stops: payload.stops};
-      }
-    }
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw error;
-    }
+  const res = await apiRequest(
+    `/transit/search?q=${encodeURIComponent(trimmed)}`,
+    {signal}
+  );
+  if (res.online && res.ok && Array.isArray(res.data)) {
+    return {source: 'live', stops: res.data};
   }
 
   const lower = trimmed.toLowerCase();

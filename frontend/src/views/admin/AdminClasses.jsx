@@ -1,7 +1,11 @@
 import {useState} from 'react';
 import {useOutletContext, useSearchParams} from 'react-router';
 import Button from '../../components/Button';
-import {getLocationName} from '../../services/adminService';
+import {
+  createClassInBackend,
+  deleteClassInBackend,
+  getLocationName,
+} from '../../services/adminService';
 
 const CATEGORY_COLORS = {
   Voima: 'bg-green-400',
@@ -69,14 +73,13 @@ function AdminClasses() {
     }
   };
 
-  const handleAddClass = (event) => {
+  const handleAddClass = async (event) => {
     event.preventDefault();
     if (!name.trim() || !instructor.trim()) {
       return;
     }
 
-    const newClass = {
-      id: Date.now(),
+    const draftClass = {
       name: name.trim(),
       category,
       color: CATEGORY_COLORS[category] || 'bg-green-400',
@@ -91,6 +94,16 @@ function AdminClasses() {
       booked: 0,
     };
 
+    const apiRes = await createClassInBackend(
+      draftClass,
+      selectedLocationObj?.id || 1
+    );
+
+    const newClass = {
+      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now(),
+      ...draftClass,
+    };
+
     updateAdminState((prev) => ({
       ...prev,
       classes: [newClass, ...(prev.classes || [])],
@@ -101,7 +114,8 @@ function AdminClasses() {
     setShowForm(false);
   };
 
-  const handleDeleteClass = (id) => {
+  const handleDeleteClass = async (id) => {
+    await deleteClassInBackend(id);
     updateAdminState((prev) => ({
       ...prev,
       classes: (prev.classes || []).filter((item) => item.id !== id),

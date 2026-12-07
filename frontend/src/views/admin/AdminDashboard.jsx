@@ -5,10 +5,10 @@ import StatCard from '../../components/StatCard';
 import LocationActivityCard from '../../components/admin/LocationActivityCard';
 import QuickToolsCard from '../../components/admin/QuickToolsCard';
 import TeamSummaryCard from '../../components/admin/TeamSummaryCard';
-import {MOCK_SCREEN_TOKENS} from '../../data/infoscreen';
 import {computeAdminStats} from '../../services/adminService';
 import {
   fetchInfoScreenByToken,
+  getTokenForLocationId,
   subscribeInfoScreenUpdates,
 } from '../../services/infoscreenService';
 
@@ -23,13 +23,14 @@ function AdminDashboard() {
 
   useEffect(() => {
     let cancelled = false;
+    const locations = adminState.locations || [];
 
     const loadBanners = async () => {
-      const entries = Object.entries(MOCK_SCREEN_TOKENS);
       const results = await Promise.all(
-        entries.map(async ([token, slug]) => {
+        locations.map(async (loc) => {
+          const token = getTokenForLocationId(loc.id);
           const res = await fetchInfoScreenByToken(token);
-          return [slug, res.data?.banner || null];
+          return [loc.slug, res.data?.banner || null];
         })
       );
 
@@ -45,7 +46,7 @@ function AdminDashboard() {
       cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [adminState.locations]);
 
   const stats = computeAdminStats(adminState);
 

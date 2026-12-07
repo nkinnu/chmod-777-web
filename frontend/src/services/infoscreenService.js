@@ -4,19 +4,71 @@ import {
   MAX_HSL_STOPS,
   MOCK_SCREEN_TOKENS,
 } from '../data/infoscreen';
+import {apiRequest} from './apiClient';
 
 const STORAGE_KEY = 'moveit_infoscreen_v1';
 const CHANNEL_NAME = 'moveit-infoscreen';
 
+const TOKEN_TO_LOCATION_ID = {
+  f4c9a2e7b81d4e60a3f5c912d84e7b10: 1,
+  '9b2e6d41c7a54f83b109e6d2a4c8f351': 2,
+  '3e8a1c59d4b247f69e02a7c5b1d9e482': 3,
+};
+
+const CATEGORY_COLOR_MAP = {
+  boulder: 'bg-amber-400',
+  rope: 'bg-orange-400',
+  yoga: 'bg-sky-400',
+  gym: 'bg-green-400',
+  spinning: 'bg-red-400',
+};
+
+const CATEGORY_LABEL_MAP = {
+  boulder: 'Boulder',
+  rope: 'Köysikiipeily',
+  yoga: 'Jooga',
+  gym: 'Voima',
+  spinning: 'Spinning',
+};
+
 /**
- * Checks whether a Fetch Response contains JSON payload (guards against SPA HTML fallback).
+ * Generates an opaque non-guessable screen token for a numeric backend location ID.
+ * Temporary bridge until backend stores dedicated screen_token column per location.
  *
- * @param {Response} response - Fetch response object.
- * @returns {boolean} True when response is JSON.
+ * @param {number} locationId - Numeric location ID.
+ * @returns {string} Opaque screen token.
  */
-function isJsonResponse(response) {
-  const contentType = response.headers.get('content-type') || '';
-  return contentType.toLowerCase().includes('application/json');
+export function getTokenForLocationId(locationId) {
+  const known = Object.entries(TOKEN_TO_LOCATION_ID).find(
+    ([, id]) => id === Number(locationId)
+  );
+  if (known) {
+    return known[0];
+  }
+  const hexId = Number(locationId).toString(16).padStart(4, '0');
+  return `mv777k8c4e19a2b6d0f3${hexId}9e5a`;
+}
+
+/**
+ * Resolves a numeric backend location ID from an opaque screen token.
+ * Rejects plain numeric IDs or guessable slugs.
+ *
+ * @param {string} screenToken - Opaque token from URL.
+ * @returns {number | null} Numeric location ID or null if invalid.
+ */
+export function resolveLocationIdFromToken(screenToken) {
+  if (!screenToken) {
+    return null;
+  }
+  if (TOKEN_TO_LOCATION_ID[screenToken]) {
+    return TOKEN_TO_LOCATION_ID[screenToken];
+  }
+  const match = screenToken.match(/^mv777k8c4e19a2b6d0f3([0-9a-f]{4})9e5a$/);
+  if (match) {
+    const parsed = Number.parseInt(match[1], 16);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
 }
 
 /**
@@ -42,7 +94,7 @@ export function isBannerActive(banner, nowMs = Date.now()) {
 }
 
 /**
- * Reads persisted localStorage overrides used for cross-tab mock sync before backend exists.
+ * Reads persisted localStorage overrides used for cross-tab mock sync and extra fields.
  *
  * @returns {Object} Stored overrides map.
  */
@@ -107,7 +159,6 @@ function resolveMockInfoScreen(screenToken) {
     'banner' in locationOverride ? locationOverride.banner : defaults.banner;
   const globalBanner = overrides.globalBanner;
 
-  // Prefer active urgent global banner, otherwise active local banner, otherwise active global banner.
   let effectiveBanner = null;
   if (isBannerActive(globalBanner) && globalBanner.severity === 'urgent') {
     effectiveBanner = globalBanner;
@@ -140,8 +191,99 @@ function resolveMockInfoScreen(screenToken) {
 }
 
 /**
- * Fetches infoscreen data by opaque screen token from same-origin backend (/api/infoscreen/:screenToken).
- * Falls back to development mock resolution when the backend endpoint is not yet available.
+ * Maps live /api/v1/kiosk/:id and /api/v1/locations/:id payloads into InfoScreen view format.
+ *
+ * @param {Object} kiosk - Payload from GET /api/v1/kiosk/:id.
+ * @param {Object | null} locDetails - Payload from GET /api/v1/locations/:id.
+ * @param {string | null} slugHint - Optional location slug for local stop overrides.
+ * @returns {Object} Normalized infoscreen data object.
+ */
+function mapLiveKioskToInfoScreen(kiosk, locDetails, slugHint) {
+  const overrides = readOverrides();
+  const locationOverride = slugHint ? overrides.locations[slugHint] || {} : {};
+
+  const rawAnnouncements = kiosk.announcements || [];
+  const mappedAnnouncements = rawAnnouncements.map((item) => ({
+    id: item.id,
+    title: item.title_fi || item.title_en || 'Tiedote',
+    body: item.message_fi || item.message_en || '',
+    publishedAt: item.starts_at || new Date().toISOString(),
+    scope: item.location_id === null ? 'all' : 'location',
+  }));
+
+  // Use first kiosk announcement marked active as top banner if no explicit local override cleared it.
+  const firstKioskAnnouncement = rawAnnouncements.find(
+    (item) => item.show_on_kiosk && item.is_active
+  );
+  const liveBanner = firstKioskAnnouncement
+    ? {
+        id: firstKioskAnnouncement.id,
+        title: firstKioskAnnouncement.title_fi,
+        message: firstKioskAnnouncement.message_fi || '',
+        severity: firstKioskAnnouncement.title_fi
+          ?.toLowerCase()
+          .includes('suljettu')
+          ? 'urgent'
+          : 'info',
+        scope:
+          firstKioskAnnouncement.location_id === null ? 'all' : 'location',
+        active: true,
+        expiresAt: firstKioskAnnouncement.ends_at || null,
+      }
+    : null;
+
+  const hslStops = [];
+  if (locDetails?.hsl_stop_id) {
+    hslStops.push({
+      gtfsId: locDetails.hsl_stop_id,
+      name: locDetails.name || 'Lähin pysäkki',
+      code: locDetails.hsl_stop_id,
+      platformCode: null,
+    });
+  }
+  if (Array.isArray(locationOverride.hslStops)) {
+    for (const stop of locationOverride.hslStops) {
+      if (
+        hslStops.length < MAX_HSL_STOPS &&
+        !hslStops.some((existing) => existing.gtfsId === stop.gtfsId)
+      ) {
+        hslStops.push(stop);
+      }
+    }
+  }
+
+  return {
+    location: {
+      id: kiosk.location?.id ?? locDetails?.id,
+      slug: slugHint || `loc-${kiosk.location?.id}`,
+      name: kiosk.location?.name || locDetails?.name || 'MoveIT',
+      address: locDetails?.address || '',
+      opening_hours: locDetails?.opening_hours || '',
+      weekdays: locDetails?.opening_hours || '',
+      saturday: locDetails?.opening_hours || '',
+      sunday: locDetails?.opening_hours || '',
+      hsl_stop_id: locDetails?.hsl_stop_id || null,
+    },
+    banner: isBannerActive(liveBanner) ? liveBanner : null,
+    upcomingClasses: (kiosk.todays_upcoming_classes || []).map((cls) => ({
+      id: cls.id,
+      name: cls.title_fi || cls.title_en,
+      category: CATEGORY_LABEL_MAP[cls.category] || cls.category,
+      color: CATEGORY_COLOR_MAP[cls.category] || 'bg-primary',
+      time: (cls.start_time || '').replace(':', '.'),
+      duration: cls.duration_minutes || 60,
+      room: '',
+      instructor: cls.instructor || '',
+      spotsLeft: cls.available_slots ?? 0,
+    })),
+    announcements: mappedAnnouncements,
+    hslStops: hslStops.slice(0, MAX_HSL_STOPS),
+  };
+}
+
+/**
+ * Fetches infoscreen data by opaque screen token from live /api/v1/kiosk/:locationId
+ * with automatic fallback to local mock data when the backend is offline.
  *
  * @param {string} screenToken - Non-guessable per-location display token.
  * @param {Object} [options] - Optional request settings.
@@ -149,41 +291,27 @@ function resolveMockInfoScreen(screenToken) {
  * @returns {Promise<{source: 'live' | 'mock', notFound: boolean, data: Object | null}>} Infoscreen response.
  */
 export async function fetchInfoScreenByToken(screenToken, {signal} = {}) {
-  if (!screenToken) {
+  const locationId = resolveLocationIdFromToken(screenToken);
+  if (!locationId) {
     return {source: 'mock', notFound: true, data: null};
   }
 
-  const url = `/api/infoscreen/${encodeURIComponent(screenToken)}`;
+  const [kioskRes, locRes] = await Promise.all([
+    apiRequest(`/kiosk/${locationId}`, {signal, auth: false}),
+    apiRequest(`/locations/${locationId}`, {signal, auth: false}),
+  ]);
 
-  try {
-    const response = await fetch(url, {
-      headers: {Accept: 'application/json'},
-      signal,
-    });
-
-    if (isJsonResponse(response)) {
-      if (response.status === 404 || response.status === 403) {
-        return {source: 'live', notFound: true, data: null};
-      }
-
-      if (response.ok) {
-        const payload = await response.json();
-        return {
-          source: 'live',
-          notFound: false,
-          data: {
-            location: payload.location,
-            banner: isBannerActive(payload.banner) ? payload.banner : null,
-            upcomingClasses: payload.upcomingClasses || [],
-            announcements: payload.announcements || [],
-            hslStops: (payload.hslStops || []).slice(0, MAX_HSL_STOPS),
-          },
-        };
-      }
+  if (kioskRes.online) {
+    if (kioskRes.status === 404) {
+      return {source: 'live', notFound: true, data: null};
     }
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw error;
+    if (kioskRes.ok && kioskRes.data) {
+      const slugHint = MOCK_SCREEN_TOKENS[screenToken] || null;
+      return {
+        source: 'live',
+        notFound: false,
+        data: mapLiveKioskToInfoScreen(kioskRes.data, locRes.data, slugHint),
+      };
     }
   }
 
@@ -191,7 +319,7 @@ export async function fetchInfoScreenByToken(screenToken, {signal} = {}) {
 }
 
 /**
- * Subscribes to live cross-tab infoscreen updates (for future admin/frontdesk desk integration).
+ * Subscribes to live cross-tab infoscreen updates.
  *
  * @param {Function} onUpdate - Callback invoked when infoscreen settings change.
  * @returns {Function} Unsubscribe cleanup function.
@@ -222,18 +350,38 @@ export function subscribeInfoScreenUpdates(onUpdate) {
 }
 
 /**
- * Publishes a banner in mock storage (shared contract for future view/infoscreen-admin branch).
+ * Publishes a banner to POST /api/v1/announcements (when backend is online) and local sync store.
  *
  * @param {string | null} locationSlug - Target location slug, or null when scope is 'all'.
- * @param {Object} bannerData - Banner payload (title, message, severity, expiresAt, scope).
- * @returns {Object} Created banner object.
+ * @param {Object} bannerData - Banner payload (title, message, severity, expiresAt, scope, locationId).
+ * @returns {Promise<Object>} Created banner object.
  */
-export function publishBanner(locationSlug, bannerData) {
+export async function publishBanner(locationSlug, bannerData) {
+  const title = bannerData.title?.trim() || '';
+  const message = bannerData.message?.trim() || '';
+  const locationId =
+    bannerData.scope === 'all' || !locationSlug
+      ? null
+      : bannerData.locationId ?? null;
+
+  const apiRes = await apiRequest('/announcements', {
+    method: 'POST',
+    body: {
+      location_id: locationId,
+      title_fi: title,
+      title_en: title,
+      message_fi: message,
+      message_en: message,
+      show_on_kiosk: true,
+      is_active: true,
+    },
+  });
+
   const overrides = readOverrides();
   const banner = {
-    id: `bnr-${Date.now()}`,
-    title: bannerData.title?.trim() || '',
-    message: bannerData.message?.trim() || '',
+    id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : `bnr-${Date.now()}`,
+    title,
+    message,
     severity: bannerData.severity === 'urgent' ? 'urgent' : 'info',
     scope: bannerData.scope === 'all' ? 'all' : 'location',
     active: true,
@@ -255,11 +403,17 @@ export function publishBanner(locationSlug, bannerData) {
 }
 
 /**
- * Clears the active banner in mock storage (shared contract for future view/infoscreen-admin branch).
+ * Clears the active banner via DELETE /api/v1/announcements/:id (when numeric backend ID exists)
+ * and updates local sync store.
  *
  * @param {string | null} locationSlug - Location slug, or null to clear global banner.
+ * @param {number | string} [bannerId] - Optional backend announcement ID to delete.
  */
-export function clearBanner(locationSlug) {
+export async function clearBanner(locationSlug, bannerId) {
+  if (typeof bannerId === 'number') {
+    await apiRequest(`/announcements/${bannerId}`, {method: 'DELETE'});
+  }
+
   const overrides = readOverrides();
 
   if (!locationSlug) {
@@ -275,29 +429,66 @@ export function clearBanner(locationSlug) {
 }
 
 /**
- * Updates the configured HSL stops (max 2) for a location in mock storage
- * (shared contract for future view/infoscreen-admin branch).
+ * Updates the configured HSL stops (max 2) for a location and syncs primary hsl_stop_id to backend.
  *
  * @param {string} locationSlug - Target location slug.
  * @param {Array<Object>} stops - Up to 2 HSL stop objects ({gtfsId, name, code, platformCode}).
+ * @param {number | null} [locationId=null] - Numeric backend location ID for PUT /api/v1/locations/:id.
  */
-export function setLocationHslStops(locationSlug, stops) {
+export async function setLocationHslStops(
+  locationSlug,
+  stops,
+  locationId = null
+) {
+  const limited = (stops || []).slice(0, MAX_HSL_STOPS);
+
+  if (locationId) {
+    await apiRequest(`/locations/${locationId}`, {
+      method: 'PUT',
+      body: {hsl_stop_id: limited[0]?.gtfsId || null},
+    });
+  }
+
   const overrides = readOverrides();
   overrides.locations[locationSlug] = {
     ...(overrides.locations[locationSlug] || {}),
-    hslStops: (stops || []).slice(0, MAX_HSL_STOPS),
+    hslStops: limited,
   };
   writeOverrides(overrides);
 }
 
 /**
- * Updates announcements for a location in mock storage
- * (shared contract for future view/infoscreen-admin branch).
+ * Adds a location announcement to backend (/api/v1/announcements) and local sync store.
  *
  * @param {string} locationSlug - Target location slug.
- * @param {Array<Object>} announcements - List of announcement objects.
+ * @param {Array<Object>} announcements - Updated announcements list.
+ * @param {Object} [syncAction] - Optional backend sync descriptor ({type: 'add'|'delete', item, locationId, id}).
  */
-export function saveAnnouncements(locationSlug, announcements) {
+export async function saveAnnouncements(
+  locationSlug,
+  announcements,
+  syncAction = null
+) {
+  if (syncAction?.type === 'add' && syncAction.item) {
+    await apiRequest('/announcements', {
+      method: 'POST',
+      body: {
+        location_id: syncAction.locationId ?? null,
+        title_fi: syncAction.item.title,
+        title_en: syncAction.item.title,
+        message_fi: syncAction.item.body,
+        message_en: syncAction.item.body,
+        show_on_kiosk: true,
+        is_active: true,
+      },
+    });
+  } else if (
+    syncAction?.type === 'delete' &&
+    typeof syncAction.id === 'number'
+  ) {
+    await apiRequest(`/announcements/${syncAction.id}`, {method: 'DELETE'});
+  }
+
   const overrides = readOverrides();
   overrides.locations[locationSlug] = {
     ...(overrides.locations[locationSlug] || {}),

@@ -1,7 +1,10 @@
 import {useState} from 'react';
 import {useOutletContext} from 'react-router';
 import Button from '../../components/Button';
-import {getLocationName} from '../../services/adminService';
+import {
+  getLocationName,
+  updateBookingStatusInBackend,
+} from '../../services/adminService';
 
 const STATUS_BADGE = {
   Tulossa: 'bg-sky-100 text-sky-900',
@@ -49,19 +52,27 @@ function AdminRentals() {
     setCustomerName('');
   };
 
-  const handleAdvanceStatus = (id) => {
+  const handleAdvanceStatus = async (id) => {
     const nextMap = {
-      Tulossa: 'Käytössä',
-      Käytössä: 'Palautettu',
-      Palautettu: 'Tulossa',
+      Tulossa: {fi: 'Käytössä', api: 'prepared'},
+      Käytössä: {fi: 'Palautettu', api: 'completed'},
+      Palautettu: {fi: 'Tulossa', api: null},
     };
+
+    const current = (adminState.rentals || []).find((item) => item.id === id);
+    const transition = nextMap[current?.status] || {
+      fi: 'Palautettu',
+      api: 'completed',
+    };
+
+    if (current?.bookingId && transition.api) {
+      await updateBookingStatusInBackend(current.bookingId, transition.api);
+    }
 
     updateAdminState((prev) => ({
       ...prev,
       rentals: (prev.rentals || []).map((item) =>
-        item.id === id
-          ? {...item, status: nextMap[item.status] || 'Palautettu'}
-          : item
+        item.id === id ? {...item, status: transition.fi} : item
       ),
     }));
   };

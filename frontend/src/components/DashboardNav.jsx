@@ -1,4 +1,5 @@
 import Button from './Button';
+import {clearStoredAuth} from '../services/apiClient';
 
 /**
  * Displays the top navigation bar for dashboard views.
@@ -26,7 +27,9 @@ function DashboardNav({actionLabel, actionTo}) {
         <Button variant="light" disabled>
           Profiili
         </Button>
-        <Button to="/">Kirjaudu ulos</Button>
+        <Button to="/" onClick={clearStoredAuth}>
+          Kirjaudu ulos
+        </Button>
       </nav>
     </header>
   );

@@ -1,9 +1,13 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {Outlet} from 'react-router';
 import DashboardNav from '../DashboardNav';
 import Footer from '../Footer';
 import Sidebar from '../Sidebar';
-import {loadAdminState, saveAdminState} from '../../services/adminService';
+import {
+  fetchLiveAdminState,
+  loadAdminState,
+  saveAdminState,
+} from '../../services/adminService';
 
 const adminSections = [
   {
@@ -29,12 +33,32 @@ const adminSections = [
 
 /**
  * Shared layout shell for the highest-privilege Admin dashboard (/admin/*).
- * Provides reactive mock state to child views via React Router Outlet context.
+ * Hydrates from live /api/v1 backend when available and falls back to local mock state.
  *
  * @returns AdminLayout component.
  */
 function AdminLayout() {
   const [adminState, setAdminState] = useState(() => loadAdminState());
+  const [backendOnline, setBackendOnline] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchLiveAdminState(loadAdminState(), controller.signal)
+      .then(({online, state}) => {
+        if (!controller.signal.aborted) {
+          setBackendOnline(online);
+          if (online) {
+            setAdminState(state);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local mock state when backend is unavailable.
+      });
+
+    return () => controller.abort();
+  }, []);
 
   const updateAdminState = useCallback((updater) => {
     setAdminState((prev) => {
@@ -54,7 +78,7 @@ function AdminLayout() {
           actionTo="/admin/infonaytot"
         />
         <main className="flex-1 p-6">
-          <Outlet context={{adminState, updateAdminState}} />
+          <Outlet context={{adminState, updateAdminState, backendOnline}} />
         </main>
         <Footer />
       </div>

@@ -2,30 +2,18 @@ import {useEffect, useState} from 'react';
 import {useOutletContext, useSearchParams} from 'react-router';
 import Button from '../../components/Button';
 import InfoBanner from '../../components/infoscreen/InfoBanner';
-import {MAX_HSL_STOPS, MOCK_SCREEN_TOKENS} from '../../data/infoscreen';
+import {MAX_HSL_STOPS} from '../../data/infoscreen';
 import {getLocationInfoScreenUrl} from '../../services/adminService';
 import {searchHslStops} from '../../services/hslService';
 import {
   clearBanner,
   fetchInfoScreenByToken,
+  getTokenForLocationId,
   publishBanner,
   saveAnnouncements,
   setLocationHslStops,
   subscribeInfoScreenUpdates,
 } from '../../services/infoscreenService';
-
-/**
- * Resolves the development mock token for a location slug.
- *
- * @param {string} slug - Location slug.
- * @returns {string | null} Screen token.
- */
-function getTokenForSlug(slug) {
-  const entry = Object.entries(MOCK_SCREEN_TOKENS).find(
-    ([, locSlug]) => locSlug === slug
-  );
-  return entry ? entry[0] : null;
-}
 
 /**
  * Admin control desk for managing per-location lobby infoscreens, banners,
@@ -59,8 +47,14 @@ function AdminInfoScreens() {
   const [manualGtfsId, setManualGtfsId] = useState('');
   const [manualStopName, setManualStopName] = useState('');
 
-  const selectedToken = getTokenForSlug(selectedSlug);
-  const tvUrl = getLocationInfoScreenUrl(selectedSlug, true);
+  const selectedLocation =
+    locations.find((loc) => loc.slug === selectedSlug) || locations[0] || null;
+  const selectedToken = selectedLocation
+    ? getTokenForLocationId(selectedLocation.id)
+    : null;
+  const tvUrl = selectedLocation
+    ? getLocationInfoScreenUrl(selectedLocation, true)
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -107,17 +101,18 @@ function AdminInfoScreens() {
     }
   };
 
-  const handlePublishBanner = (event) => {
+  const handlePublishBanner = async (event) => {
     event.preventDefault();
     if (!bannerTitle.trim() && !bannerMessage.trim()) {
       return;
     }
 
-    publishBanner(bannerScope === 'all' ? null : selectedSlug, {
+    await publishBanner(bannerScope === 'all' ? null : selectedSlug, {
       title: bannerTitle,
       message: bannerMessage,
       severity: bannerSeverity,
       scope: bannerScope,
+      locationId: selectedLocation?.id ?? null,
     });
 
     setBannerTitle('');
@@ -129,8 +124,8 @@ function AdminInfoScreens() {
     );
   };
 
-  const handleClearBanner = (clearGlobal = false) => {
-    clearBanner(clearGlobal ? null : selectedSlug);
+  const handleClearBanner = async (clearGlobal = false) => {
+    await clearBanner(clearGlobal ? null : selectedSlug, screenData?.banner?.id);
     showFeedback(
       clearGlobal
         ? 'Kaikkien toimipaikkojen globaali banneri poistettu.'
@@ -138,34 +133,36 @@ function AdminInfoScreens() {
     );
   };
 
-  const handleAddAnnouncement = (event) => {
+  const handleAddAnnouncement = async (event) => {
     event.preventDefault();
     if (!annTitle.trim() || !annBody.trim() || !screenData) {
       return;
     }
 
-    const next = [
-      {
-        id: `ann-${Date.now()}`,
-        title: annTitle.trim(),
-        body: annBody.trim(),
-        publishedAt: new Date().toISOString(),
-      },
-      ...(screenData.announcements || []),
-    ];
+    const newItem = {
+      id: `ann-${Date.now()}`,
+      title: annTitle.trim(),
+      body: annBody.trim(),
+      publishedAt: new Date().toISOString(),
+    };
+    const next = [newItem, ...(screenData.announcements || [])];
 
-    saveAnnouncements(selectedSlug, next);
+    await saveAnnouncements(selectedSlug, next, {
+      type: 'add',
+      item: newItem,
+      locationId: selectedLocation?.id ?? null,
+    });
     setAnnTitle('');
     setAnnBody('');
     showFeedback('Tiedote lisätty infonäytölle.');
   };
 
-  const handleRemoveAnnouncement = (id) => {
+  const handleRemoveAnnouncement = async (id) => {
     if (!screenData) {
       return;
     }
     const next = (screenData.announcements || []).filter((item) => item.id !== id);
-    saveAnnouncements(selectedSlug, next);
+    await saveAnnouncements(selectedSlug, next, {type: 'delete', id});
     showFeedback('Tiedote poistettu.');
   };
 
@@ -175,7 +172,7 @@ function AdminInfoScreens() {
     setStopResults(res.stops || []);
   };
 
-  const handleAddStop = (stop) => {
+  const handleAddStop = async (stop) => {
     const current = screenData?.hslStops || [];
     if (current.length >= MAX_HSL_STOPS) {
       showFeedback(`Toimipaikalla voi olla enintään ${MAX_HSL_STOPS} pysäkkiä.`);
@@ -186,16 +183,20 @@ function AdminInfoScreens() {
       return;
     }
 
-    setLocationHslStops(selectedSlug, [...current, stop]);
+    await setLocationHslStops(
+      selectedSlug,
+      [...current, stop],
+      selectedLocation?.id ?? null
+    );
     showFeedback(`HSL-pysäkki "${stop.name}" lisätty infonäytölle.`);
   };
 
-  const handleAddManualStop = (event) => {
+  const handleAddManualStop = async (event) => {
     event.preventDefault();
     if (!manualGtfsId.trim() || !manualStopName.trim()) {
       return;
     }
-    handleAddStop({
+    await handleAddStop({
       gtfsId: manualGtfsId.trim(),
       name: manualStopName.trim(),
       code: '',
@@ -205,11 +206,12 @@ function AdminInfoScreens() {
     setManualStopName('');
   };
 
-  const handleRemoveStop = (gtfsId) => {
+  const handleRemoveStop = async (gtfsId) => {
     const current = screenData?.hslStops || [];
-    setLocationHslStops(
+    await setLocationHslStops(
       selectedSlug,
-      current.filter((item) => item.gtfsId !== gtfsId)
+      current.filter((item) => item.gtfsId !== gtfsId),
+      selectedLocation?.id ?? null
     );
     showFeedback('HSL-pysäkki poistettu toimipaikalta.');
   };

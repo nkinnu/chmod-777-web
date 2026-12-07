@@ -27,12 +27,12 @@ function getTodayOpeningHours(location, date) {
 
   const day = date.getDay();
   if (day === 0) {
-    return location.sunday || '';
+    return location.sunday || location.opening_hours || '';
   }
   if (day === 6) {
-    return location.saturday || '';
+    return location.saturday || location.opening_hours || '';
   }
-  return location.weekdays || '';
+  return location.weekdays || location.opening_hours || '';
 }
 
 /**

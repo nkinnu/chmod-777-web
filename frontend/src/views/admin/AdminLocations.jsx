@@ -1,7 +1,12 @@
 import {useState} from 'react';
 import {Link, useOutletContext} from 'react-router';
 import Button from '../../components/Button';
-import {createLocationSlug} from '../../services/adminService';
+import {
+  archiveLocationInBackend,
+  createLocationInBackend,
+  createLocationSlug,
+  updateLocationInBackend,
+} from '../../services/adminService';
 
 const ROOM_TYPES = [
   'Ryhmäliikunta',
@@ -67,24 +72,25 @@ function AdminLocations() {
     }));
   };
 
-  const handleSaveLocationHours = (event) => {
+  const handleSaveLocationHours = async (event) => {
     event.preventDefault();
     if (!activeLocation || !activeDraft) {
       return;
     }
 
+    const updatedFields = {
+      address: activeDraft.address.trim() || activeLocation.address,
+      weekdays: activeDraft.weekdays.trim() || activeLocation.weekdays,
+      saturday: activeDraft.saturday.trim() || activeLocation.saturday,
+      sunday: activeDraft.sunday.trim() || activeLocation.sunday,
+    };
+
+    await updateLocationInBackend(activeLocation.id, updatedFields);
+
     updateAdminState((prev) => ({
       ...prev,
       locations: (prev.locations || []).map((loc) =>
-        loc.slug === activeLocation.slug
-          ? {
-              ...loc,
-              address: activeDraft.address.trim() || loc.address,
-              weekdays: activeDraft.weekdays.trim() || loc.weekdays,
-              saturday: activeDraft.saturday.trim() || loc.saturday,
-              sunday: activeDraft.sunday.trim() || loc.sunday,
-            }
-          : loc
+        loc.slug === activeLocation.slug ? {...loc, ...updatedFields} : loc
       ),
     }));
 
@@ -93,7 +99,7 @@ function AdminLocations() {
     );
   };
 
-  const handleAddLocation = (event) => {
+  const handleAddLocation = async (event) => {
     event.preventDefault();
     if (!locName.trim() || !locCity.trim() || !locAddress.trim()) {
       return;
@@ -111,15 +117,21 @@ function AdminLocations() {
         ]
       : [];
 
-    const newLocation = {
-      id: Date.now(),
-      slug,
+    const draftPayload = {
       name: locName.trim(),
       city: locCity.trim(),
       address: locAddress.trim(),
       weekdays: locWeekdays.trim() || '06.00-23.00',
       saturday: locSaturday.trim() || '08.00-22.00',
       sunday: locSunday.trim() || '09.00-21.00',
+    };
+
+    const apiRes = await createLocationInBackend(draftPayload);
+
+    const newLocation = {
+      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now(),
+      slug,
+      ...draftPayload,
       rooms: initialRoom,
     };
 
@@ -146,10 +158,15 @@ function AdminLocations() {
     setFeedback(`Uusi toimipaikka "${newLocation.name}" lisätty.`);
   };
 
-  const handleRemoveLocation = (slug, name) => {
+  const handleRemoveLocation = async (slug, name) => {
     if (locations.length <= 1) {
       setFeedback('Viimeistä toimipaikkaa ei voi poistaa.');
       return;
+    }
+
+    const targetLoc = locations.find((loc) => loc.slug === slug);
+    if (targetLoc?.id) {
+      await archiveLocationInBackend(targetLoc.id);
     }
 
     updateAdminState((prev) => {
