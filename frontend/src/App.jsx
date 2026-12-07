@@ -1,7 +1,7 @@
 import {BrowserRouter, Route, Routes, Outlet} from 'react-router';
 import {useEffect, useState} from 'react';
 import {fetchData} from './utils/api';
-import initialWorkouts from './data/workouts';
+import {weekdays, categories, categoryColors} from './data/workoutConstants';
 import BookingCart from './views/BookingCart';
 import TopNav from './components/TopNav';
 import Footer from './components/Footer';
@@ -24,23 +24,55 @@ const topNavLinks = [
 ];
 
 function App() {
-  const [workouts, setWorkouts] = useState(initialWorkouts);
+  const [workouts, setWorkouts] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [currentMembership, setCurrentMembership] = useState(null);
   const [locations, setLocations] = useState([]);
 
-  // Fetch locations from the backend
+  // Fetch locations and workouts from the backend
   useEffect(() => {
-    async function getLocations() {
+    async function getData() {
       try {
-        const data = await fetchData('/locations');
-        setLocations(data);
+        const locationData = await fetchData('/locations');
+        setLocations(locationData);
+
+        const classData = await fetchData('/classes');
+
+        const updatedWorkouts = classData.map((item) => {
+          const location = locationData.find(
+            (location) => location.id === item.location_id
+          );
+
+          return {
+            id: item.id,
+            name: item.title_fi,
+            category: categories[item.category],
+            color: categoryColors[item.category],
+            day: weekdays[item.weekday],
+            date: new Date(item.date + 'T00:00:00').toLocaleDateString(
+              'fi-FI',
+              {day: 'numeric', month: 'numeric'}
+            ),
+            eventDate: item.date,
+            description: item.description_fi,
+            time: item.start_time,
+            duration: item.duration_minutes,
+            location: location?.name || 'Tuntematon toimipaikka',
+            locationId: item.location_id,
+            instructor: item.instructor,
+            spotsLeft: item.available_slots,
+            price: item.price,
+            booked: false,
+          };
+        });
+
+        setWorkouts(updatedWorkouts);
       } catch (error) {
         console.error(error);
       }
     }
 
-    getLocations();
+    getData();
   }, []);
 
   /**
