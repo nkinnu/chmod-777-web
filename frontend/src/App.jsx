@@ -28,6 +28,7 @@ function App() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [currentMembership, setCurrentMembership] = useState(null);
   const [locations, setLocations] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(
     Boolean(sessionStorage.getItem('token'))
@@ -111,6 +112,37 @@ function App() {
     getUser();
   }, []);
 
+  // Fetch customers bookings.
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let ignore = false;
+
+    async function getBookings() {
+      try {
+        const data = await fetchData('/bookings/my', {
+          headers: {
+            Authorization: 'Bearer ' + sessionStorage.getItem('token'),
+          },
+        });
+
+        if (!ignore) {
+          setBookings(data);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    getBookings();
+
+    return () => {
+      ignore = true;
+    };
+  }, [user]);
+
   /**
    * Saves the authenticated customer.
    */
@@ -123,6 +155,22 @@ function App() {
     setUser(result.user);
   }
 
+  // Match workouts with the customers bookings
+  const customerWorkouts = workouts.map((workout) => {
+    const booking = bookings.find(
+      (booking) =>
+        booking.class_info.id === workout.id &&
+        booking.class_info.date === workout.eventDate &&
+        booking.status !== 'cancelled'
+    );
+
+    return {
+      ...workout,
+      booked: Boolean(booking),
+      bookingId: booking?.booking_id,
+    };
+  });
+
   /**
    * Logs out the customer.
    */
@@ -131,6 +179,7 @@ function App() {
     setUser(null);
     setSelectedIds([]);
     setCurrentMembership(null);
+    setBookings([]);
   }
 
   /**
@@ -154,21 +203,47 @@ function App() {
   /**
    * Confirms the selected workouts.
    */
-  function confirmBookings() {
-    const updatedWorkouts = workouts.map((workout) => {
-      if (selectedIds.includes(workout.id)) {
-        return {
-          ...workout,
-          booked: true,
-          spotsLeft: workout.spotsLeft - 1,
-        };
+  async function confirmBookings() {
+    const token = sessionStorage.getItem('token');
+
+    const selectedWorkouts = workouts.filter((workout) =>
+      selectedIds.includes(workout.id)
+    );
+
+    try {
+      for (const workout of selectedWorkouts) {
+        const booking = await fetchData('/bookings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+          body: JSON.stringify({
+            location_id: workout.locationId,
+            class_id: workout.id,
+            event_date: workout.eventDate,
+            items: [],
+          }),
+        });
+
+        setBookings((bookings) => [...bookings, booking]);
+
+        setWorkouts((workouts) =>
+          workouts.map((item) =>
+            item.id === workout.id
+              ? {...item, spotsLeft: item.spotsLeft - 1}
+              : item
+          )
+        );
+
+        removeWorkout(workout.id);
       }
 
-      return workout;
-    });
-
-    setWorkouts(updatedWorkouts);
-    setSelectedIds([]);
+      return true;
+    } catch (error) {
+      alert(error.message);
+      return false;
+    }
   }
 
   /**
@@ -176,20 +251,38 @@ function App() {
    *
    * @param {number} id - Workout ID.
    */
-  function cancelBooking(id) {
-    const updatedWorkouts = workouts.map((workout) => {
-      if (workout.id === id && workout.booked) {
-        return {
-          ...workout,
-          booked: false,
-          spotsLeft: workout.spotsLeft + 1,
-        };
-      }
+  async function cancelBooking(id) {
+    const workout = customerWorkouts.find((workout) => workout.id === id);
 
-      return workout;
-    });
+    if (!workout?.bookingId) {
+      return;
+    }
 
-    setWorkouts(updatedWorkouts);
+    try {
+      const booking = await fetchData(
+        '/bookings/' + workout.bookingId + '/cancel',
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: 'Bearer ' + sessionStorage.getItem('token'),
+          },
+        }
+      );
+
+      setBookings((bookings) =>
+        bookings.map((item) =>
+          item.booking_id === booking.booking_id ? booking : item
+        )
+      );
+
+      setWorkouts((workouts) =>
+        workouts.map((item) =>
+          item.id === id ? {...item, spotsLeft: item.spotsLeft + 1} : item
+        )
+      );
+    } catch (error) {
+      alert(error.message);
+    }
   }
 
   return (
@@ -231,7 +324,7 @@ function App() {
             index
             element={
               <CustomerDashboard
-                workouts={workouts}
+                workouts={customerWorkouts}
                 currentMembership={currentMembership}
               />
             }
@@ -240,7 +333,7 @@ function App() {
             path="varaa"
             element={
               <BookWorkout
-                workouts={workouts}
+                workouts={customerWorkouts}
                 selectedIds={selectedIds}
                 onBook={selectWorkout}
               />
@@ -249,7 +342,10 @@ function App() {
           <Route
             path="aikataulu"
             element={
-              <CustomerSchedule workouts={workouts} onCancel={cancelBooking} />
+              <CustomerSchedule
+                workouts={customerWorkouts}
+                onCancel={cancelBooking}
+              />
             }
           />
           <Route

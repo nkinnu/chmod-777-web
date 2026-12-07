@@ -12,13 +12,18 @@ import Button from '../components/Button';
  */
 function BookingCart({workouts, onRemove, onConfirm}) {
   const [confirmed, setConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   /**
    * Confirms the workouts in the cart.
    */
-  function confirmCart() {
-    onConfirm();
-    setConfirmed(true);
+  async function confirmCart() {
+    setConfirming(true);
+    setConfirmed(false);
+
+    const success = await onConfirm();
+    setConfirmed(success);
+    setConfirming(false);
   }
 
   return (
@@ -55,17 +60,25 @@ function BookingCart({workouts, onRemove, onConfirm}) {
                   </p>
                   <p>{workout.location}</p>
                   <p>Ohjaaja: {workout.instructor}</p>
+                  <p>Hinta: {workout.price} €</p>
                 </div>
 
                 <div className="flex items-center p-6">
-                  <Button onClick={() => onRemove(workout.id)}>Poista</Button>
+                  <Button
+                    onClick={() => onRemove(workout.id)}
+                    disabled={confirming}
+                  >
+                    Poista
+                  </Button>
                 </div>
               </article>
             ))}
           </div>
           <div className="flex flex-wrap justify-between gap-4 mt-6">
             <Button to="/asiakas/varaa">Jatka tuntien selaamista</Button>
-            <Button onClick={confirmCart}>Vahvista varaukset</Button>
+            <Button onClick={confirmCart} disabled={confirming}>
+              Vahvista varaukset
+            </Button>
           </div>
         </>
       )}
