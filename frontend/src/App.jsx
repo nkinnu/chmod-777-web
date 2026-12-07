@@ -15,6 +15,15 @@ import BookWorkout from './views/BookWorkout';
 import CustomerSchedule from './views/CustomerSchedule';
 import CustomerMembership from './views/CustomerMembership';
 import InfoScreen from './views/InfoScreen';
+import AdminLayout from './components/admin/AdminLayout';
+import AdminDashboard from './views/admin/AdminDashboard';
+import AdminLocations from './views/admin/AdminLocations';
+import AdminClasses from './views/admin/AdminClasses';
+import AdminInfoScreens from './views/admin/AdminInfoScreens';
+import AdminRentals from './views/admin/AdminRentals';
+import AdminMembers from './views/admin/AdminMembers';
+import AdminStaff from './views/admin/AdminStaff';
+import AdminSettings from './views/admin/AdminSettings';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -156,6 +165,17 @@ function App() {
               />
             }
           />
+        </Route>
+
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="toimipaikat" element={<AdminLocations />} />
+          <Route path="tunnit" element={<AdminClasses />} />
+          <Route path="infonaytot" element={<AdminInfoScreens />} />
+          <Route path="vuokrat" element={<AdminRentals />} />
+          <Route path="jasenet" element={<AdminMembers />} />
+          <Route path="henkilosto" element={<AdminStaff />} />
+          <Route path="asetukset" element={<AdminSettings />} />
         </Route>
 
         <Route path="/infonaytto/:screenToken" element={<InfoScreen />} />

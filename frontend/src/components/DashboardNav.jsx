@@ -1,7 +1,7 @@
 import Button from './Button';
 
 /**
- * Displays the navigation bar for dashboard view
+ * Displays the top navigation bar for dashboard views.
  *
  * @param {Object} props - Component props.
  * @param {string} props.actionLabel - Main action button label.
@@ -10,7 +10,7 @@ import Button from './Button';
  */
 function DashboardNav({actionLabel, actionTo}) {
   return (
-    <header className="bg-background p-4">
+    <header className="border-b border-black/5 bg-background px-6 py-4">
       <nav className="flex flex-wrap items-center justify-end gap-3">
         <Button variant="light" disabled>
           FI / EN
@@ -18,9 +18,11 @@ function DashboardNav({actionLabel, actionTo}) {
         <Button variant="light" disabled>
           Teema
         </Button>
-        <Button to={actionTo} variant="light" className="bg-primary!">
-          {actionLabel}
-        </Button>
+        {actionLabel && actionTo && (
+          <Button to={actionTo} variant="light" className="bg-primary!">
+            {actionLabel}
+          </Button>
+        )}
         <Button variant="light" disabled>
           Profiili
         </Button>
