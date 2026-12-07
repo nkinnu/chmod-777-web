@@ -1,5 +1,6 @@
 import {BrowserRouter, Route, Routes, Outlet} from 'react-router';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {fetchData} from './utils/api';
 import initialWorkouts from './data/workouts';
 import BookingCart from './views/BookingCart';
 import TopNav from './components/TopNav';
@@ -26,6 +27,21 @@ function App() {
   const [workouts, setWorkouts] = useState(initialWorkouts);
   const [selectedIds, setSelectedIds] = useState([]);
   const [currentMembership, setCurrentMembership] = useState(null);
+  const [locations, setLocations] = useState([]);
+
+  // Fetch locations from the backend
+  useEffect(() => {
+    async function getLocations() {
+      try {
+        const data = await fetchData('/locations');
+        setLocations(data);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    getLocations();
+  }, []);
 
   /**
    * Selects a workout for booking.
@@ -101,10 +117,13 @@ function App() {
             </div>
           }
         >
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home locations={locations} />} />
           <Route path="/treenit" element={<Workouts workouts={workouts} />} />
           <Route path="/jasenyys" element={<Membership />} />
-          <Route path="/toimipaikat" element={<Locations />} />
+          <Route
+            path="/toimipaikat"
+            element={<Locations locations={locations} />}
+          />
           <Route path="/kirjaudu" element={<Login />} />
         </Route>
 
