@@ -8,7 +8,7 @@ import Button from './Button';
  * @param {string} props.actionTo - Main action button route.
  * @returns Dashboard navigation component.
  */
-function DashboardNav({actionLabel, actionTo}) {
+function DashboardNav({actionLabel, actionTo, onLogout}) {
   return (
     <header className="bg-background p-4">
       <nav className="flex flex-wrap items-center justify-end gap-3">
@@ -24,7 +24,9 @@ function DashboardNav({actionLabel, actionTo}) {
         <Button variant="light" disabled>
           Profiili
         </Button>
-        <Button to="/">Kirjaudu ulos</Button>
+        <Button to="/" onClick={onLogout}>
+          Kirjaudu ulos
+        </Button>
       </nav>
     </header>
   );

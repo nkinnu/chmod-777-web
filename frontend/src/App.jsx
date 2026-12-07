@@ -1,4 +1,4 @@
-import {BrowserRouter, Route, Routes, Outlet} from 'react-router';
+import {BrowserRouter, Route, Routes, Outlet, Navigate} from 'react-router';
 import {useEffect, useState} from 'react';
 import {fetchData} from './utils/api';
 import {weekdays, categories, categoryColors} from './data/workoutConstants';
@@ -28,6 +28,10 @@ function App() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [currentMembership, setCurrentMembership] = useState(null);
   const [locations, setLocations] = useState([]);
+  const [user, setUser] = useState(null);
+  const [checkingAuth, setCheckingAuth] = useState(
+    Boolean(sessionStorage.getItem('token'))
+  );
 
   // Fetch locations and workouts from the backend
   useEffect(() => {
@@ -74,6 +78,60 @@ function App() {
 
     getData();
   }, []);
+
+  // Restore the customer session
+  useEffect(() => {
+    async function getUser() {
+      const token = sessionStorage.getItem('token');
+
+      if (!token) {
+        return;
+      }
+
+      try {
+        const data = await fetchData('/auth/me', {
+          headers: {
+            Authorization: 'Bearer ' + token,
+          },
+        });
+
+        if (data.role !== 'customer') {
+          throw new Error('Invalid customer role');
+        }
+
+        setUser(data);
+      } catch (error) {
+        console.error(error);
+        sessionStorage.removeItem('token');
+      } finally {
+        setCheckingAuth(false);
+      }
+    }
+
+    getUser();
+  }, []);
+
+  /**
+   * Saves the authenticated customer.
+   */
+  function login(result) {
+    if (result.user.role !== 'customer') {
+      throw new Error('Kirjaudu asiakastunnuksilla.');
+    }
+
+    sessionStorage.setItem('token', result.token);
+    setUser(result.user);
+  }
+
+  /**
+   * Logs out the customer.
+   */
+  function logout() {
+    sessionStorage.removeItem('token');
+    setUser(null);
+    setSelectedIds([]);
+    setCurrentMembership(null);
+  }
 
   /**
    * Selects a workout for booking.
@@ -156,10 +214,19 @@ function App() {
             path="/toimipaikat"
             element={<Locations locations={locations} />}
           />
-          <Route path="/kirjaudu" element={<Login />} />
+          <Route path="/kirjaudu" element={<Login onLogin={login} />} />
         </Route>
 
-        <Route path="/asiakas" element={<CustomerLayout />}>
+        <Route
+          path="/asiakas"
+          element={
+            checkingAuth ? null : user ? (
+              <CustomerLayout onLogout={logout} />
+            ) : (
+              <Navigate to="/kirjaudu" replace />
+            )
+          }
+        >
           <Route
             index
             element={
