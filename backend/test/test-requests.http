@@ -1,0 +1,77 @@
+# API requests for VS Code "REST Client" (or copy them into Thunder Client / Postman)
+# Change apiUrl to https://keskus-chmod777.denmarkeast.cloudapp.azure.com/api/v1 to test the server
+@apiUrl = http://127.0.0.1:3000/api/v1
+
+### health
+GET {{apiUrl}}/health
+
+### locations (public)
+GET {{apiUrl}}/locations
+
+### classes, filtered
+GET {{apiUrl}}/classes?location_id=1&weekday=wednesday&level=beginner
+
+### products
+GET {{apiUrl}}/products?category=gear_rental
+
+### register
+POST {{apiUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "Matti Meikäläinen", "email": "matti@example.com", "password": "SalainenSalasana123" }
+
+### login
+# @name login
+POST {{apiUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "matti@example.com", "password": "SalainenSalasana123" }
+
+### me
+GET {{apiUrl}}/auth/me
+Authorization: Bearer {{login.response.body.data.token}}
+
+### create booking (check class_id and a matching future event_date first!)
+POST {{apiUrl}}/bookings
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.data.token}}
+
+{
+  "location_id": 1, "class_id": 1, "event_date": "2026-12-09",
+  "items": [ { "product_id": 1, "quantity": 1, "notes": "EU 42" }, { "product_id": 3, "quantity": 1, "notes": "" } ]
+}
+
+### my bookings
+GET {{apiUrl}}/bookings/my
+Authorization: Bearer {{login.response.body.data.token}}
+
+### kiosk aggregate
+GET {{apiUrl}}/kiosk/1
+
+### HSL departures (needs DIGITRANSIT_API_KEY on the server)
+GET {{apiUrl}}/transit/1
+
+### admin: login (create the admin first with: npm run create-admin)
+# @name adminLogin
+POST {{apiUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "admin-password-123" }
+
+### admin: reception queue
+GET {{apiUrl}}/admin/bookings?location_id=1&status=received
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+### admin: change status (received -> prepared -> completed)
+PATCH {{apiUrl}}/admin/bookings/1/status
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+{ "status": "prepared" }
+
+### admin: new announcement
+POST {{apiUrl}}/announcements
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.data.token}}
+
+{ "location_id": 1, "title_fi": "Seinä 2 suljettu", "title_en": "Wall 2 closed", "message_fi": "Reitinteko klo 12-16", "message_en": "Route setting 12-16" }
