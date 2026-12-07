@@ -14,6 +14,7 @@ import CustomerDashboard from './views/CustomerDashboard';
 import BookWorkout from './views/BookWorkout';
 import CustomerSchedule from './views/CustomerSchedule';
 import CustomerMembership from './views/CustomerMembership';
+import InfoScreen from './views/InfoScreen';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -156,6 +157,8 @@ function App() {
             }
           />
         </Route>
+
+        <Route path="/infonaytto/:screenToken" element={<InfoScreen />} />
       </Routes>
     </BrowserRouter>
   );

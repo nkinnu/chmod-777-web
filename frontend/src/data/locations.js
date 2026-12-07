@@ -2,6 +2,7 @@
 const locations = [
   {
     id: 1,
+    slug: 'helsinki',
     name: 'MoveIT Helsinki',
     city: 'Helsinki',
     address: 'Esimerkkikatu 1',
@@ -11,6 +12,7 @@ const locations = [
   },
   {
     id: 2,
+    slug: 'espoo',
     name: 'MoveIT Espoo',
     city: 'Espoo',
     address: 'Esimerkkitie 2',
@@ -20,6 +22,7 @@ const locations = [
   },
   {
     id: 3,
+    slug: 'vantaa',
     name: 'MoveIT Vantaa',
     city: 'Vantaa',
     address: 'Mallikuja 3',
