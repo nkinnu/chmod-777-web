@@ -171,6 +171,38 @@ function App() {
     };
   });
 
+  // Get the customers upcoming bookings
+  const bookedWorkouts = bookings
+    .filter(
+      (booking) =>
+        booking.status !== 'cancelled' &&
+        new Date(booking.class_info.date + 'T' + booking.class_info.time) >
+          new Date()
+    )
+    .map((booking) => {
+      const info = booking.class_info;
+      const workout = workouts.find((workout) => workout.id === info.id);
+      const date = new Date(info.date + 'T00:00:00');
+
+      return {
+        ...workout,
+        id: info.id,
+        bookingId: booking.booking_id,
+        name: info.title,
+        eventDate: info.date,
+        day: date.toLocaleDateString('fi-FI', {weekday: 'long'}),
+        date: date.toLocaleDateString('fi-FI', {
+          day: 'numeric',
+          month: 'numeric',
+        }),
+        time: info.time,
+        location: locations.find(
+          (location) => location.id === booking.location_id
+        )?.name,
+      };
+    })
+    .sort((a, b) => (a.eventDate + a.time).localeCompare(b.eventDate + b.time));
+
   /**
    * Logs out the customer.
    */
@@ -324,7 +356,7 @@ function App() {
             index
             element={
               <CustomerDashboard
-                workouts={customerWorkouts}
+                bookedWorkouts={bookedWorkouts}
                 currentMembership={currentMembership}
               />
             }
