@@ -7,30 +7,39 @@ import {clearStoredAuth} from '../services/apiClient';
  * @param {Object} props - Component props.
  * @param {string} props.actionLabel - Main action button label.
  * @param {string} props.actionTo - Main action button route.
+ * @param {React.ReactNode} [props.leftContent] - Optional element rendered on the left side of the top bar.
  * @returns Dashboard navigation component.
  */
-function DashboardNav({actionLabel, actionTo}) {
+function DashboardNav({actionLabel, actionTo, leftContent}) {
   return (
     <header className="border-b border-black/5 bg-background px-6 py-4">
-      <nav className="flex flex-wrap items-center justify-end gap-3">
-        <Button variant="light" disabled>
-          FI / EN
-        </Button>
-        <Button variant="light" disabled>
-          Teema
-        </Button>
-        {actionLabel && actionTo && (
-          <Button to={actionTo} variant="light" className="bg-primary!">
-            {actionLabel}
+      <div
+        className={`flex flex-wrap items-center gap-3 ${
+          leftContent ? 'justify-between' : 'justify-end'
+        }`}
+      >
+        {leftContent && <div>{leftContent}</div>}
+
+        <nav className="flex flex-wrap items-center justify-end gap-3">
+          <Button variant="light" disabled>
+            FI / EN
           </Button>
-        )}
-        <Button variant="light" disabled>
-          Profiili
-        </Button>
-        <Button to="/" onClick={clearStoredAuth}>
-          Kirjaudu ulos
-        </Button>
-      </nav>
+          <Button variant="light" disabled>
+            Teema
+          </Button>
+          {actionLabel && actionTo && (
+            <Button to={actionTo} variant="light" className="bg-primary!">
+              {actionLabel}
+            </Button>
+          )}
+          <Button variant="light" disabled>
+            Profiili
+          </Button>
+          <Button to="/" onClick={clearStoredAuth}>
+            Kirjaudu ulos
+          </Button>
+        </nav>
+      </div>
     </header>
   );
 }

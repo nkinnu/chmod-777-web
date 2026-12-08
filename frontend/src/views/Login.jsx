@@ -46,12 +46,21 @@ function Login() {
 
     // Offline local-dev fallback when MariaDB/Express backend is not running
     const lowerEmail = email.trim().toLowerCase();
-    const demoRole = lowerEmail.startsWith('admin@') ? 'admin' : 'customer';
+    const demoRole = lowerEmail.startsWith('admin@')
+      ? 'admin'
+      : lowerEmail.startsWith('frontdesk@')
+        ? 'frontdesk'
+        : 'customer';
+    const demoNames = {
+      admin: 'Admin (Demo)',
+      frontdesk: 'Frontdesk (Demo)',
+      customer: 'Asiakas (Demo)',
+    };
     setStoredAuth({
       token: 'demo-offline-token',
       user: {
         id: 0,
-        name: demoRole === 'admin' ? 'Admin (Demo)' : 'Asiakas (Demo)',
+        name: demoNames[demoRole],
         email: email.trim(),
         role: demoRole,
       },

@@ -24,6 +24,13 @@ import AdminRentals from './views/admin/AdminRentals';
 import AdminMembers from './views/admin/AdminMembers';
 import AdminStaff from './views/admin/AdminStaff';
 import AdminSettings from './views/admin/AdminSettings';
+import FrontdeskLayout from './components/frontdesk/FrontdeskLayout';
+import FrontdeskDashboard from './views/frontdesk/FrontdeskDashboard';
+import FrontdeskClasses from './views/frontdesk/FrontdeskClasses';
+import FrontdeskRentals from './views/frontdesk/FrontdeskRentals';
+import FrontdeskMembers from './views/frontdesk/FrontdeskMembers';
+import FrontdeskInfoScreen from './views/frontdesk/FrontdeskInfoScreen';
+import FrontdeskSettings from './views/frontdesk/FrontdeskSettings';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -176,6 +183,15 @@ function App() {
           <Route path="jasenet" element={<AdminMembers />} />
           <Route path="henkilosto" element={<AdminStaff />} />
           <Route path="asetukset" element={<AdminSettings />} />
+        </Route>
+
+        <Route path="/frontdesk" element={<FrontdeskLayout />}>
+          <Route index element={<FrontdeskDashboard />} />
+          <Route path="tunnit" element={<FrontdeskClasses />} />
+          <Route path="vuokrat" element={<FrontdeskRentals />} />
+          <Route path="jasenet" element={<FrontdeskMembers />} />
+          <Route path="infonaytto" element={<FrontdeskInfoScreen />} />
+          <Route path="asetukset" element={<FrontdeskSettings />} />
         </Route>
 
         <Route path="/infonaytto/:screenToken" element={<InfoScreen />} />
