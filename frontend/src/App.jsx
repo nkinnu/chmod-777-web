@@ -281,35 +281,27 @@ function App() {
   /**
    * Cancels a confirmed booking.
    *
-   * @param {number} id - Workout ID.
+   * @param {number} bookingId - Booking ID.
    */
-  async function cancelBooking(id) {
-    const workout = customerWorkouts.find((workout) => workout.id === id);
-
-    if (!workout?.bookingId) {
-      return;
-    }
-
+  async function cancelBooking(bookingId) {
     try {
-      const booking = await fetchData(
-        '/bookings/' + workout.bookingId + '/cancel',
-        {
-          method: 'PATCH',
-          headers: {
-            Authorization: 'Bearer ' + sessionStorage.getItem('token'),
-          },
-        }
-      );
+      const booking = await fetchData('/bookings/' + bookingId + '/cancel', {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer ' + sessionStorage.getItem('token'),
+        },
+      });
 
       setBookings((bookings) =>
-        bookings.map((item) =>
-          item.booking_id === booking.booking_id ? booking : item
-        )
+        bookings.map((item) => (item.booking_id === bookingId ? booking : item))
       );
 
       setWorkouts((workouts) =>
         workouts.map((item) =>
-          item.id === id ? {...item, spotsLeft: item.spotsLeft + 1} : item
+          item.id === booking.class_info.id &&
+          item.eventDate === booking.class_info.date
+            ? {...item, spotsLeft: item.spotsLeft + 1}
+            : item
         )
       );
     } catch (error) {
@@ -375,7 +367,7 @@ function App() {
             path="aikataulu"
             element={
               <CustomerSchedule
-                workouts={customerWorkouts}
+                bookedWorkouts={bookedWorkouts}
                 onCancel={cancelBooking}
               />
             }
