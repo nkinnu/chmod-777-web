@@ -21,6 +21,7 @@ import CustomerDashboard from './views/CustomerDashboard';
 import BookWorkout from './views/BookWorkout';
 import CustomerSchedule from './views/CustomerSchedule';
 import CustomerMembership from './views/CustomerMembership';
+import CustomerProfile from './views/CustomerProfile';
 import InfoScreen from './views/InfoScreen';
 import AdminLayout from './components/admin/AdminLayout';
 import AdminDashboard from './views/admin/AdminDashboard';
@@ -521,6 +522,16 @@ function App() {
               <CustomerMembership
                 currentMembership={currentMembership}
                 onSelect={selectMembership}
+              />
+            }
+          />
+          <Route
+            path="profiili"
+            element={
+              <CustomerProfile
+                user={user}
+                currentMembership={currentMembership}
+                onUserUpdated={setUser}
               />
             }
           />

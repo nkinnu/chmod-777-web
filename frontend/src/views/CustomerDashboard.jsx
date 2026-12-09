@@ -57,7 +57,7 @@ function CustomerDashboard({bookedWorkouts, currentMembership}) {
           <Button className="py-6!" disabled>
             Vuokrat
           </Button>
-          <Button className="py-6!" disabled>
+          <Button to="/asiakas/profiili" className="py-6!">
             Omat tiedot
           </Button>
         </div>

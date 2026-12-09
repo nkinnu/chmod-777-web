@@ -76,6 +76,7 @@ function AdminLayout() {
         <DashboardNav
           actionLabel="Infonäytöt"
           actionTo="/admin/infonaytot"
+          profileTo="/admin/asetukset"
         />
         <main className="flex-1 p-6">
           <Outlet context={{adminState, updateAdminState, backendOnline}} />

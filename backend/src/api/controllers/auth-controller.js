@@ -23,6 +23,7 @@ const formatAuthUser = (u) => ({
   id: u.id,
   name: u.name,
   email: u.email,
+  phone: u.phone || '',
   role: u.role,
   home_location_id: u.home_location_id || null,
   membership_plan: u.membership_plan || null,
@@ -65,6 +66,50 @@ export const getMe = async (req, res) => {
   const u = await findUserById(req.user.id);
   if (!u) throw new ApiError(401, 'UNAUTHORIZED', 'Käyttäjää ei löydy');
   res.json(ok(formatAuthUser(u)));
+};
+
+export const updateMyProfile = async (req, res) => {
+  const d = validate(
+    req.body,
+    {
+      name: {type: 'string', required: true, max: 100},
+      email: {type: 'email', required: true, max: 150},
+      phone: {type: 'string', max: 40, nullable: true},
+    },
+    true,
+  );
+  if (d.email) {
+    const existing = await findUserByEmail(d.email);
+    if (existing && existing.id !== req.user.id) {
+      throw new ApiError(409, 'EMAIL_IN_USE', 'Sähköposti on jo käytössä', [
+        {field: 'email', issue: 'Sähköposti on jo käytössä'},
+      ]);
+    }
+  }
+  if (d.phone === '') {
+    d.phone = null;
+  }
+  await editUser(req.user.id, d);
+  const updated = await findUserById(req.user.id);
+  res.json(ok(formatAuthUser(updated)));
+};
+
+export const updateMyPassword = async (req, res) => {
+  const d = validate(req.body, {
+    currentPassword: {type: 'string', required: true},
+    newPassword: {type: 'string', required: true, min: 8, max: 72},
+  });
+  const u = await findUserById(req.user.id);
+  if (!u) throw new ApiError(401, 'UNAUTHORIZED', 'Käyttäjää ei löydy');
+  const matches = await bcrypt.compare(d.currentPassword, u.password_hash);
+  if (!matches) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', 'Nykyinen salasana on väärin', [
+      {field: 'currentPassword', issue: 'Nykyinen salasana on väärin'},
+    ]);
+  }
+  const password_hash = await bcrypt.hash(d.newPassword, 10);
+  await editUser(req.user.id, {password_hash});
+  res.json(ok({updated: true}));
 };
 
 export const updateMyMembership = async (req, res) => {

@@ -9,6 +9,7 @@ const customerLinks = [
   {to: '/asiakas/aikataulu', label: 'Minun aikatauluni'},
   {to: '/asiakas/varauskori', label: 'Varauskori'},
   {to: '/asiakas/jasenyys', label: 'Jäsenyyteni'},
+  {to: '/asiakas/profiili', label: 'Omat tiedot'},
 ];
 
 /**
@@ -24,6 +25,7 @@ function CustomerLayout({onLogout}) {
         <DashboardNav
           actionLabel="Tilaa jäsenyys"
           actionTo="/asiakas/jasenyys"
+          profileTo="/asiakas/profiili"
           onLogout={onLogout}
         />
         <main className="flex-1 p-6">

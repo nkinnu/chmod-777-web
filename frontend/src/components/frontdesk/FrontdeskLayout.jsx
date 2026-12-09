@@ -134,6 +134,7 @@ function FrontdeskLayout() {
           leftContent={locationSwitcher}
           actionLabel="Infonäyttö"
           actionTo="/frontdesk/infonaytto"
+          profileTo="/frontdesk/asetukset"
         />
 
         <main className="flex-1 p-6">

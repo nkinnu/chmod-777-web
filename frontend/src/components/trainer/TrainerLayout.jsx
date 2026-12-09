@@ -178,6 +178,7 @@ function TrainerLayout() {
           leftContent={trainerSwitcher}
           actionLabel="Aikataulu"
           actionTo="/ohjaaja/aikataulu"
+          profileTo="/ohjaaja/asetukset"
         />
 
         <main className="flex-1 p-6">

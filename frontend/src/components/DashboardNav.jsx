@@ -7,11 +7,18 @@ import {clearStoredAuth} from '../services/apiClient';
  * @param {Object} props - Component props.
  * @param {string} props.actionLabel - Main action button label.
  * @param {string} props.actionTo - Main action button route.
+ * @param {string} [props.profileTo] - Optional route for the Profile button.
  * @param {React.ReactNode} [props.leftContent] - Optional element rendered on the left side of the top bar.
  * @param {Function} [props.onLogout] - Optional logout callback from parent layout/App.
  * @returns Dashboard navigation component.
  */
-function DashboardNav({actionLabel, actionTo, leftContent, onLogout}) {
+function DashboardNav({
+  actionLabel,
+  actionTo,
+  profileTo,
+  leftContent,
+  onLogout,
+}) {
   const handleLogout = () => {
     clearStoredAuth();
     if (onLogout) {
@@ -40,9 +47,15 @@ function DashboardNav({actionLabel, actionTo, leftContent, onLogout}) {
               {actionLabel}
             </Button>
           )}
-          <Button variant="light" disabled>
-            Profiili
-          </Button>
+          {profileTo ? (
+            <Button to={profileTo} variant="light">
+              Profiili
+            </Button>
+          ) : (
+            <Button variant="light" disabled>
+              Profiili
+            </Button>
+          )}
           <Button to="/" onClick={handleLogout}>
             Kirjaudu ulos
           </Button>
