@@ -149,62 +149,108 @@ function AdminClasses() {
             Uusi ohjattu tunti
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <input
-              type="text"
-              placeholder="Tunnin nimi (esim. BodyPump)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="rounded-md border border-gray-300 p-2.5 text-sm"
-            />
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
-            >
-              <option value="Voima">Voima</option>
-              <option value="Kestävyys">Kestävyys</option>
-              <option value="Liikkuvuus">Liikkuvuus</option>
-            </select>
-            <select
-              value={locationSlug}
-              onChange={(e) => handleLocationChange(e.target.value)}
-              className="rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
-            >
-              {locations.map((loc) => (
-                <option key={loc.slug} value={loc.slug}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
-
-            {availableRooms.length > 0 ? (
-              <select
-                value={room}
-                onChange={(e) => handleRoomChange(e.target.value)}
-                className="rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
+            <div>
+              <label
+                htmlFor="admin-class-name"
+                className="mb-1 block text-xs font-semibold text-gray-600"
               >
-                {availableRooms.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name} ({item.capacity} hlö)
+                Tunnin nimi
+              </label>
+              <input
+                id="admin-class-name"
+                type="text"
+                placeholder="Esim. BodyPump"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="w-full rounded-md border border-gray-300 p-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-category"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Kategoria
+              </label>
+              <select
+                id="admin-class-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
+              >
+                <option value="Voima">Voima</option>
+                <option value="Kestävyys">Kestävyys</option>
+                <option value="Liikkuvuus">Liikkuvuus</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-location"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Toimipaikka
+              </label>
+              <select
+                id="admin-class-location"
+                value={locationSlug}
+                onChange={(e) => handleLocationChange(e.target.value)}
+                className="w-full rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
+              >
+                {locations.map((loc) => (
+                  <option key={loc.slug} value={loc.slug}>
+                    {loc.name}
                   </option>
                 ))}
               </select>
-            ) : (
-              <input
-                type="text"
-                placeholder="Sali / tila"
-                value={room}
-                onChange={(e) => setRoom(e.target.value)}
-                className="rounded-md border border-gray-300 p-2.5 text-sm"
-              />
-            )}
+            </div>
 
             <div>
+              <label
+                htmlFor="admin-class-room"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Sali / tila
+              </label>
+              {availableRooms.length > 0 ? (
+                <select
+                  id="admin-class-room"
+                  value={room}
+                  onChange={(e) => handleRoomChange(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
+                >
+                  {availableRooms.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name} ({item.capacity} hlö)
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="admin-class-room"
+                  type="text"
+                  placeholder="Esim. Sali 1"
+                  value={room}
+                  onChange={(e) => setRoom(e.target.value)}
+                  className="w-full rounded-md border border-gray-300 p-2.5 text-sm"
+                />
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-instructor"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Ohjaaja
+              </label>
               <input
+                id="admin-class-instructor"
                 type="text"
                 list="admin-instructors-list"
-                placeholder="Ohjaaja"
+                placeholder="Ohjaajan nimi"
                 value={instructor}
                 onChange={(e) => setInstructor(e.target.value)}
                 required
@@ -217,51 +263,98 @@ function AdminClasses() {
               </datalist>
             </div>
 
-            <select
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-              className="rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
-            >
-              <option>Maanantai</option>
-              <option>Tiistai</option>
-              <option>Keskiviikko</option>
-              <option>Torstai</option>
-              <option>Perjantai</option>
-              <option>Lauantai</option>
-              <option>Sunnuntai</option>
-            </select>
-            <input
-              type="text"
-              placeholder="Päivämäärä (esim. 8.12.)"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="rounded-md border border-gray-300 p-2.5 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Aika (esim. 17.00)"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="rounded-md border border-gray-300 p-2.5 text-sm"
-            />
-            <input
-              type="number"
-              min={15}
-              max={180}
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-              placeholder="Kesto (min)"
-              className="rounded-md border border-gray-300 p-2.5 text-sm"
-            />
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              placeholder="Kapasiteetti"
-              className="rounded-md border border-gray-300 p-2.5 text-sm"
-            />
+            <div>
+              <label
+                htmlFor="admin-class-day"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Viikonpäivä
+              </label>
+              <select
+                id="admin-class-day"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+                className="w-full rounded-md border border-gray-300 bg-white py-2.5 pl-2.5 pr-9 text-sm"
+              >
+                <option>Maanantai</option>
+                <option>Tiistai</option>
+                <option>Keskiviikko</option>
+                <option>Torstai</option>
+                <option>Perjantai</option>
+                <option>Lauantai</option>
+                <option>Sunnuntai</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-date"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Päivämäärä
+              </label>
+              <input
+                id="admin-class-date"
+                type="text"
+                placeholder="Esim. 8.12."
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded-md border border-gray-300 p-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-time"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Alkamisaika
+              </label>
+              <input
+                id="admin-class-time"
+                type="text"
+                placeholder="Esim. 17.00"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="w-full rounded-md border border-gray-300 p-2.5 text-sm tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-duration"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Kesto (min)
+              </label>
+              <input
+                id="admin-class-duration"
+                type="number"
+                min={15}
+                max={180}
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                className="w-full rounded-md border border-gray-300 p-2.5 text-sm tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-class-capacity"
+                className="mb-1 block text-xs font-semibold text-gray-600"
+              >
+                Kapasiteetti (hlö)
+              </label>
+              <input
+                id="admin-class-capacity"
+                type="number"
+                min={1}
+                max={100}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                className="w-full rounded-md border border-gray-300 p-2.5 text-sm tabular-nums"
+              />
+            </div>
           </div>
           <div className="mt-4">
             <Button type="submit">Tallenna tunti</Button>

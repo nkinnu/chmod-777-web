@@ -68,10 +68,13 @@ function Login({onLogin}) {
         ? 'admin'
         : lowerEmail.startsWith('frontdesk@')
           ? 'frontdesk'
-          : 'customer';
+          : lowerEmail.startsWith('ohjaaja@')
+            ? 'ohjaaja'
+            : 'customer';
     const demoNames = {
       admin: 'Admin (Demo)',
       frontdesk: 'Frontdesk (Demo)',
+      ohjaaja: 'Mikko Virtanen',
       customer: name.trim() || 'Asiakas (Demo)',
     };
     const demoSession = {

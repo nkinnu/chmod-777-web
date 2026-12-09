@@ -1,8 +1,10 @@
+import {ApiError} from '../../utils/errors.js';
 import {ok} from '../../utils/response.js';
 import {validate} from '../../utils/validate.js';
 import {mapClass} from '../../utils/mappers.js';
 import {WEEKDAYS, hhmm, weekdayOf, helsinkiNow, nextDate} from '../../utils/dates.js';
 import {listClasses, findClass, addClass, editClass, removeClass, countBooked} from '../models/class-model.js';
+import {findUserById} from '../models/user-model.js';
 
 const CATEGORIES = ['boulder', 'rope', 'yoga', 'gym', 'spinning'];
 const LEVELS = ['beginner', 'intermediate', 'pro', 'all'];
@@ -67,21 +69,38 @@ export const getClass = async (req, res) => {
   res.json(ok((await lisaaPaikat([tunti], date))[0]));
 };
 
+async function tarkistaOhjaajanOikeus(req, tunti) {
+  if (req.user?.role !== 'ohjaaja') return null;
+  const user = await findUserById(req.user.id);
+  if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'Käyttäjää ei löydy');
+  if (tunti && (tunti.instructor || '').toLowerCase() !== user.name.toLowerCase()) {
+    throw new ApiError(403, 'FORBIDDEN', 'Voit muokata tai poistaa vain omia tuntejasi');
+  }
+  return user;
+}
+
 export const postClass = async (req, res) => {
-  const id = await addClass(lueTunti(req.body, false));
+  const data = lueTunti(req.body, false);
+  const ohjaaja = await tarkistaOhjaajanOikeus(req, null);
+  if (ohjaaja) data.instructor = ohjaaja.name;
+  const id = await addClass(data);
   res.status(201).json(ok((await lisaaPaikat([await findClass(id)]))[0]));
 };
 
 export const putClass = async (req, res) => {
   const id = Number(req.params.id);
-  await findClass(id);
-  await editClass(id, lueTunti(req.body, true));
+  const tunti = await findClass(id);
+  const ohjaaja = await tarkistaOhjaajanOikeus(req, tunti);
+  const data = lueTunti(req.body, true);
+  if (ohjaaja) data.instructor = ohjaaja.name;
+  await editClass(id, data);
   res.json(ok((await lisaaPaikat([await findClass(id)]))[0]));
 };
 
 export const deleteClass = async (req, res) => {
   const id = Number(req.params.id);
-  await findClass(id);
+  const tunti = await findClass(id);
+  await tarkistaOhjaajanOikeus(req, tunti);
   await removeClass(id);
   res.status(204).end();
 };

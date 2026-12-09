@@ -33,6 +33,13 @@ import FrontdeskRentals from './views/frontdesk/FrontdeskRentals';
 import FrontdeskMembers from './views/frontdesk/FrontdeskMembers';
 import FrontdeskInfoScreen from './views/frontdesk/FrontdeskInfoScreen';
 import FrontdeskSettings from './views/frontdesk/FrontdeskSettings';
+import TrainerLayout from './components/trainer/TrainerLayout';
+import TrainerDashboard from './views/trainer/TrainerDashboard';
+import TrainerClasses from './views/trainer/TrainerClasses';
+import TrainerSchedule from './views/trainer/TrainerSchedule';
+import TrainerParticipants from './views/trainer/TrainerParticipants';
+import TrainerRatings from './views/trainer/TrainerRatings';
+import TrainerSettings from './views/trainer/TrainerSettings';
 
 const topNavLinks = [
   {to: '/', label: 'Etusivu'},
@@ -424,6 +431,15 @@ function App() {
           <Route path="jasenet" element={<FrontdeskMembers />} />
           <Route path="infonaytto" element={<FrontdeskInfoScreen />} />
           <Route path="asetukset" element={<FrontdeskSettings />} />
+        </Route>
+
+        <Route path="/ohjaaja" element={<TrainerLayout />}>
+          <Route index element={<TrainerDashboard />} />
+          <Route path="tunnit" element={<TrainerClasses />} />
+          <Route path="aikataulu" element={<TrainerSchedule />} />
+          <Route path="osallistujat" element={<TrainerParticipants />} />
+          <Route path="palautteet" element={<TrainerRatings />} />
+          <Route path="asetukset" element={<TrainerSettings />} />
         </Route>
 
         <Route path="/infonaytto/:screenToken" element={<InfoScreen />} />

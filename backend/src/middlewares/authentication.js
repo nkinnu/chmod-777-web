@@ -41,6 +41,7 @@ export const requireRole =
     next();
   };
 
-// Reittien lyhenteet: kirjautunut admin tai frontdesk/admin
+// Reittien lyhenteet: kirjautunut admin, frontdesk/admin tai ohjaaja/admin
 export const adminOnly = [authenticate, requireRole('admin')];
 export const staffOrAdmin = [authenticate, requireRole('frontdesk', 'admin')];
+export const trainerOrAdmin = [authenticate, requireRole('ohjaaja', 'admin')];
