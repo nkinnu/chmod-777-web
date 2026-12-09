@@ -1,37 +1,64 @@
 SET NAMES utf8mb4;
--- Schema for the climbing & fitness centre platform (CHMOD777)
+-- Schema for MoveIT fitness & climbing centre platform (CHMOD777)
 -- Import into an EXISTING empty database:
---   mysql -u <user> -p <database> < database/schema.sql
+--   mariadb -u root kuntokeskus < backend/database/schema.sql
 -- (no CREATE DATABASE / USE here on purpose, so the name always comes from the command line)
 
 CREATE TABLE IF NOT EXISTS locations (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug              VARCHAR(80) NULL,
   name              VARCHAR(100) NOT NULL,
   address           VARCHAR(200) NOT NULL DEFAULT '',
   description_fi    TEXT NULL,
   description_en    TEXT NULL,
   opening_hours     VARCHAR(200) NOT NULL DEFAULT '',
   hsl_stop_id       VARCHAR(40) NULL,
+  hsl_stop_id_2     VARCHAR(40) NULL,
+  screen_token      VARCHAR(64) NULL,
+  daily_capacity    SMALLINT UNSIGNED NOT NULL DEFAULT 180,
   occupancy_percent TINYINT UNSIGNED NOT NULL DEFAULT 0,
   is_active         TINYINT(1) NOT NULL DEFAULT 1,
   created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_locations_slug (slug),
+  UNIQUE KEY uq_locations_screen_token (screen_token)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS location_rooms (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  location_id INT UNSIGNED NOT NULL,
+  name        VARCHAR(100) NOT NULL,
+  type        VARCHAR(80) NOT NULL DEFAULT 'Ryhmäliikunta',
+  capacity    SMALLINT UNSIGNED NOT NULL DEFAULT 20,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_rooms_location (location_id),
+  CONSTRAINT fk_rooms_location FOREIGN KEY (location_id) REFERENCES locations (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS users (
-  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name          VARCHAR(100) NOT NULL,
-  email         VARCHAR(150) NOT NULL,
-  password_hash VARCHAR(100) NOT NULL,
-  role          ENUM('customer','admin') NOT NULL DEFAULT 'customer',
-  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name              VARCHAR(100) NOT NULL,
+  email             VARCHAR(150) NOT NULL,
+  phone             VARCHAR(40) NOT NULL DEFAULT '',
+  password_hash     VARCHAR(100) NOT NULL,
+  role              ENUM('customer','ohjaaja','frontdesk','admin') NOT NULL DEFAULT 'customer',
+  home_location_id  INT UNSIGNED NULL,
+  shift_status      ENUM('Paikalla','Vuorossa','Vapaalla') NOT NULL DEFAULT 'Paikalla',
+  membership_plan   ENUM('Perus','Plus','VIP') NULL DEFAULT NULL,
+  membership_status ENUM('Aktiivinen','Tauolla','Päättynyt') NOT NULL DEFAULT 'Aktiivinen',
+  created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_role (role),
+  CONSTRAINT fk_users_location FOREIGN KEY (home_location_id) REFERENCES locations (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS classes (
   id                       INT UNSIGNED NOT NULL AUTO_INCREMENT,
   location_id              INT UNSIGNED NOT NULL,
+  room_id                  INT UNSIGNED NULL,
+  room_name                VARCHAR(100) NOT NULL DEFAULT '',
   title_fi                 VARCHAR(150) NOT NULL,
   title_en                 VARCHAR(150) NOT NULL,
   description_fi           TEXT NULL,
@@ -50,7 +77,8 @@ CREATE TABLE IF NOT EXISTS classes (
   created_at               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_classes_schedule (location_id, weekday, start_time),
-  CONSTRAINT fk_classes_location FOREIGN KEY (location_id) REFERENCES locations (id)
+  CONSTRAINT fk_classes_location FOREIGN KEY (location_id) REFERENCES locations (id),
+  CONSTRAINT fk_classes_room     FOREIGN KEY (room_id)     REFERENCES location_rooms (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS products (
@@ -61,6 +89,8 @@ CREATE TABLE IF NOT EXISTS products (
   category                ENUM('gear_rental','pass','coaching') NOT NULL,
   price                   DECIMAL(8,2) NOT NULL DEFAULT 0,
   requires_size_selection TINYINT(1) NOT NULL DEFAULT 0,
+  total_stock             SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+  available_stock         SMALLINT UNSIGNED NOT NULL DEFAULT 10,
   available               TINYINT(1) NOT NULL DEFAULT 1,
   created_at              TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -109,6 +139,8 @@ CREATE TABLE IF NOT EXISTS announcements (
   title_en      VARCHAR(200) NOT NULL,
   message_fi    TEXT NULL,
   message_en    TEXT NULL,
+  is_banner     TINYINT(1) NOT NULL DEFAULT 0,
+  severity      ENUM('info','urgent') NOT NULL DEFAULT 'info',
   starts_at     DATETIME NULL,                           -- UTC
   ends_at       DATETIME NULL,                           -- UTC
   show_on_kiosk TINYINT(1) NOT NULL DEFAULT 1,

@@ -1,4 +1,4 @@
-import pool, {insertRow} from '../../utils/database.js';
+import pool, {findOrFail, insertRow, updateRow} from '../../utils/database.js';
 
 export const addUser = (data) => insertRow('users', data);
 
@@ -12,7 +12,16 @@ export const findUserById = async (id) => {
   return rows[0];
 };
 
+export const findUserOrFail = (id) => findOrFail('users', id, 'Käyttäjä');
+
 export const listUsers = async () => {
-  const [rows] = await pool.query('SELECT id, name, email, role, created_at FROM users ORDER BY id');
+  const [rows] = await pool.query(
+    `SELECT id, name, email, phone, role, home_location_id, shift_status,
+            membership_plan, membership_status, created_at
+       FROM users ORDER BY id`,
+  );
   return rows;
 };
+
+export const editUser = (id, data) => updateRow('users', id, data);
+export const removeUser = (id) => pool.query('DELETE FROM users WHERE id = ?', [id]);

@@ -1,7 +1,12 @@
 import {useState} from 'react';
 import {useOutletContext, useSearchParams} from 'react-router';
 import Button from '../../components/Button';
-import {getLocationName} from '../../services/adminService';
+import {
+  createUserInBackend,
+  deleteUserInBackend,
+  getLocationName,
+  updateUserInBackend,
+} from '../../services/adminService';
 
 /**
  * Admin view for managing gym members and their membership plans across locations.
@@ -35,14 +40,27 @@ function AdminMembers() {
     return matchesLocation && matchesQuery;
   });
 
-  const handleAddMember = (event) => {
+  const handleAddMember = async (event) => {
     event.preventDefault();
     if (!name.trim() || !email.trim()) {
       return;
     }
 
+    const locObj = (adminState.locations || []).find(
+      (l) => l.slug === locationSlug
+    );
+    const apiRes = await createUserInBackend({
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      role: 'customer',
+      homeLocationId: locObj?.id || null,
+      membershipPlan,
+      status: 'Aktiivinen',
+    });
+
     const newMember = {
-      id: Date.now(),
+      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now(),
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim() || '—',
@@ -63,21 +81,22 @@ function AdminMembers() {
     setShowForm(false);
   };
 
-  const handleToggleStatus = (id) => {
+  const handleToggleStatus = async (id) => {
+    const current = (adminState.members || []).find((m) => m.id === id);
+    const nextStatus =
+      current?.status === 'Aktiivinen' ? 'Tauolla' : 'Aktiivinen';
+    await updateUserInBackend(id, {membershipStatus: nextStatus});
+
     updateAdminState((prev) => ({
       ...prev,
       members: (prev.members || []).map((member) =>
-        member.id === id
-          ? {
-              ...member,
-              status: member.status === 'Aktiivinen' ? 'Tauolla' : 'Aktiivinen',
-            }
-          : member
+        member.id === id ? {...member, status: nextStatus} : member
       ),
     }));
   };
 
-  const handleRemoveMember = (id) => {
+  const handleRemoveMember = async (id) => {
+    await deleteUserInBackend(id);
     updateAdminState((prev) => ({
       ...prev,
       members: (prev.members || []).filter((member) => member.id !== id),

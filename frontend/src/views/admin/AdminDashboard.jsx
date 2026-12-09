@@ -28,7 +28,7 @@ function AdminDashboard() {
     const loadBanners = async () => {
       const results = await Promise.all(
         locations.map(async (loc) => {
-          const token = getTokenForLocationId(loc.id);
+          const token = getTokenForLocationId(loc);
           const res = await fetchInfoScreenByToken(token);
           return [loc.slug, res.data?.banner || null];
         })

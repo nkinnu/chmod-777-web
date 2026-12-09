@@ -37,8 +37,8 @@ function FrontdeskInfoScreen() {
   const [stopQuery, setStopQuery] = useState('');
   const [stopResults, setStopResults] = useState([]);
 
-  const selectedToken = activeLocation?.id
-    ? getTokenForLocationId(activeLocation.id)
+  const selectedToken = activeLocation
+    ? getTokenForLocationId(activeLocation)
     : null;
   const tvUrl = activeLocation
     ? getLocationInfoScreenUrl(activeLocation, true)

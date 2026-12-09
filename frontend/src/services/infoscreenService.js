@@ -2,6 +2,7 @@ import locations from '../data/locations';
 import {
   initialInfoScreens,
   MAX_HSL_STOPS,
+  MOCK_HSL_STOP_CATALOG,
   MOCK_SCREEN_TOKENS,
 } from '../data/infoscreen';
 import {apiRequest} from './apiClient';
@@ -32,29 +33,33 @@ const CATEGORY_LABEL_MAP = {
 };
 
 /**
- * Generates an opaque non-guessable screen token for a numeric backend location ID.
- * Temporary bridge until backend stores dedicated screen_token column per location.
+ * Resolves an opaque screen token for a location object or numeric location ID.
+ * Uses the DB screen_token when present.
  *
- * @param {number} locationId - Numeric location ID.
+ * @param {number | Object} locationOrId - Location object or numeric location ID.
  * @returns {string} Opaque screen token.
  */
-export function getTokenForLocationId(locationId) {
+export function getTokenForLocationId(locationOrId) {
+  if (typeof locationOrId === 'object' && locationOrId?.screen_token) {
+    return locationOrId.screen_token;
+  }
+  const id =
+    typeof locationOrId === 'object' ? locationOrId?.id : Number(locationOrId);
   const known = Object.entries(TOKEN_TO_LOCATION_ID).find(
-    ([, id]) => id === Number(locationId)
+    ([, mappedId]) => mappedId === Number(id)
   );
   if (known) {
     return known[0];
   }
-  const hexId = Number(locationId).toString(16).padStart(4, '0');
+  const hexId = Number(id || 1).toString(16).padStart(4, '0');
   return `mv777k8c4e19a2b6d0f3${hexId}9e5a`;
 }
 
 /**
- * Resolves a numeric backend location ID from an opaque screen token.
- * Rejects plain numeric IDs or guessable slugs.
+ * Resolves a numeric backend location ID from a known development token.
  *
  * @param {string} screenToken - Opaque token from URL.
- * @returns {number | null} Numeric location ID or null if invalid.
+ * @returns {number | null} Numeric location ID or null.
  */
 export function resolveLocationIdFromToken(screenToken) {
   if (!screenToken) {
@@ -93,11 +98,6 @@ export function isBannerActive(banner, nowMs = Date.now()) {
   return Boolean(banner.title || banner.message);
 }
 
-/**
- * Reads persisted localStorage overrides used for cross-tab mock sync and extra fields.
- *
- * @returns {Object} Stored overrides map.
- */
 function readOverrides() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -114,11 +114,6 @@ function readOverrides() {
   }
 }
 
-/**
- * Persists overrides and notifies any open infoscreen tabs via BroadcastChannel.
- *
- * @param {Object} nextState - Next overrides object.
- */
 function writeOverrides(nextState) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
@@ -133,12 +128,14 @@ function writeOverrides(nextState) {
   }
 }
 
-/**
- * Resolves mock infoscreen payload for a valid development screen token.
- *
- * @param {string} screenToken - Opaque screen token from the route.
- * @returns {{source: 'mock', notFound: boolean, data: Object | null}} Mock result.
- */
+function enrichStopMetadata(gtfsId) {
+  const known = MOCK_HSL_STOP_CATALOG.find((s) => s.gtfsId === gtfsId);
+  if (known) {
+    return known;
+  }
+  return {gtfsId, name: gtfsId, code: gtfsId, platformCode: null};
+}
+
 function resolveMockInfoScreen(screenToken) {
   const locationSlug = MOCK_SCREEN_TOKENS[screenToken];
   if (!locationSlug) {
@@ -190,79 +187,35 @@ function resolveMockInfoScreen(screenToken) {
   };
 }
 
-/**
- * Maps live /api/v1/kiosk/:id and /api/v1/locations/:id payloads into InfoScreen view format.
- *
- * @param {Object} kiosk - Payload from GET /api/v1/kiosk/:id.
- * @param {Object | null} locDetails - Payload from GET /api/v1/locations/:id.
- * @param {string | null} slugHint - Optional location slug for local stop overrides.
- * @returns {Object} Normalized infoscreen data object.
- */
-function mapLiveKioskToInfoScreen(kiosk, locDetails, slugHint) {
-  const overrides = readOverrides();
-  const locationOverride = slugHint ? overrides.locations[slugHint] || {} : {};
-
-  const rawAnnouncements = kiosk.announcements || [];
-  const mappedAnnouncements = rawAnnouncements.map((item) => ({
-    id: item.id,
-    title: item.title_fi || item.title_en || 'Tiedote',
-    body: item.message_fi || item.message_en || '',
-    publishedAt: item.starts_at || new Date().toISOString(),
-    scope: item.location_id === null ? 'all' : 'location',
-  }));
-
-  // Use first kiosk announcement marked active as top banner if no explicit local override cleared it.
-  const firstKioskAnnouncement = rawAnnouncements.find(
-    (item) => item.show_on_kiosk && item.is_active
-  );
-  const liveBanner = firstKioskAnnouncement
+function mapLiveKioskToInfoScreen(kiosk) {
+  const loc = kiosk.location || {};
+  const liveBanner = kiosk.banner
     ? {
-        id: firstKioskAnnouncement.id,
-        title: firstKioskAnnouncement.title_fi,
-        message: firstKioskAnnouncement.message_fi || '',
-        severity: firstKioskAnnouncement.title_fi
-          ?.toLowerCase()
-          .includes('suljettu')
-          ? 'urgent'
-          : 'info',
-        scope:
-          firstKioskAnnouncement.location_id === null ? 'all' : 'location',
-        active: true,
-        expiresAt: firstKioskAnnouncement.ends_at || null,
+        id: kiosk.banner.id,
+        title: kiosk.banner.title_fi || kiosk.banner.title_en || '',
+        message: kiosk.banner.message_fi || kiosk.banner.message_en || '',
+        severity: kiosk.banner.severity || 'info',
+        scope: kiosk.banner.location_id === null ? 'all' : 'location',
+        active: kiosk.banner.is_active !== false,
+        expiresAt: kiosk.banner.ends_at || null,
       }
     : null;
 
-  const hslStops = [];
-  if (locDetails?.hsl_stop_id) {
-    hslStops.push({
-      gtfsId: locDetails.hsl_stop_id,
-      name: locDetails.name || 'Lähin pysäkki',
-      code: locDetails.hsl_stop_id,
-      platformCode: null,
-    });
-  }
-  if (Array.isArray(locationOverride.hslStops)) {
-    for (const stop of locationOverride.hslStops) {
-      if (
-        hslStops.length < MAX_HSL_STOPS &&
-        !hslStops.some((existing) => existing.gtfsId === stop.gtfsId)
-      ) {
-        hslStops.push(stop);
-      }
-    }
-  }
+  const stopIds = [loc.hsl_stop_id, loc.hsl_stop_id_2].filter(Boolean);
+  const hslStops = stopIds.slice(0, MAX_HSL_STOPS).map(enrichStopMetadata);
 
   return {
     location: {
-      id: kiosk.location?.id ?? locDetails?.id,
-      slug: slugHint || `loc-${kiosk.location?.id}`,
-      name: kiosk.location?.name || locDetails?.name || 'MoveIT',
-      address: locDetails?.address || '',
-      opening_hours: locDetails?.opening_hours || '',
-      weekdays: locDetails?.opening_hours || '',
-      saturday: locDetails?.opening_hours || '',
-      sunday: locDetails?.opening_hours || '',
-      hsl_stop_id: locDetails?.hsl_stop_id || null,
+      id: loc.id,
+      slug: loc.slug || `loc-${loc.id}`,
+      name: loc.name || 'MoveIT',
+      address: loc.address || '',
+      opening_hours: loc.opening_hours || '',
+      weekdays: loc.opening_hours || '',
+      saturday: loc.opening_hours || '',
+      sunday: loc.opening_hours || '',
+      hsl_stop_id: loc.hsl_stop_id || null,
+      hsl_stop_id_2: loc.hsl_stop_id_2 || null,
     },
     banner: isBannerActive(liveBanner) ? liveBanner : null,
     upcomingClasses: (kiosk.todays_upcoming_classes || []).map((cls) => ({
@@ -272,17 +225,23 @@ function mapLiveKioskToInfoScreen(kiosk, locDetails, slugHint) {
       color: CATEGORY_COLOR_MAP[cls.category] || 'bg-primary',
       time: (cls.start_time || '').replace(':', '.'),
       duration: cls.duration_minutes || 60,
-      room: '',
+      room: cls.room_name || '',
       instructor: cls.instructor || '',
       spotsLeft: cls.available_slots ?? 0,
     })),
-    announcements: mappedAnnouncements,
-    hslStops: hslStops.slice(0, MAX_HSL_STOPS),
+    announcements: (kiosk.announcements || []).map((item) => ({
+      id: item.id,
+      title: item.title_fi || item.title_en || 'Tiedote',
+      body: item.message_fi || item.message_en || '',
+      publishedAt: item.starts_at || new Date().toISOString(),
+      scope: item.location_id === null ? 'all' : 'location',
+    })),
+    hslStops,
   };
 }
 
 /**
- * Fetches infoscreen data by opaque screen token from live /api/v1/kiosk/:locationId
+ * Fetches infoscreen data by opaque screen token via GET /api/v1/kiosk/by-token/:screenToken
  * with automatic fallback to local mock data when the backend is offline.
  *
  * @param {string} screenToken - Non-guessable per-location display token.
@@ -291,26 +250,24 @@ function mapLiveKioskToInfoScreen(kiosk, locDetails, slugHint) {
  * @returns {Promise<{source: 'live' | 'mock', notFound: boolean, data: Object | null}>} Infoscreen response.
  */
 export async function fetchInfoScreenByToken(screenToken, {signal} = {}) {
-  const locationId = resolveLocationIdFromToken(screenToken);
-  if (!locationId) {
+  if (!screenToken) {
     return {source: 'mock', notFound: true, data: null};
   }
 
-  const [kioskRes, locRes] = await Promise.all([
-    apiRequest(`/kiosk/${locationId}`, {signal, auth: false}),
-    apiRequest(`/locations/${locationId}`, {signal, auth: false}),
-  ]);
+  const res = await apiRequest(
+    `/kiosk/by-token/${encodeURIComponent(screenToken)}`,
+    {signal, auth: false}
+  );
 
-  if (kioskRes.online) {
-    if (kioskRes.status === 404) {
+  if (res.online) {
+    if (res.status === 404) {
       return {source: 'live', notFound: true, data: null};
     }
-    if (kioskRes.ok && kioskRes.data) {
-      const slugHint = MOCK_SCREEN_TOKENS[screenToken] || null;
+    if (res.ok && res.data) {
       return {
         source: 'live',
         notFound: false,
-        data: mapLiveKioskToInfoScreen(kioskRes.data, locRes.data, slugHint),
+        data: mapLiveKioskToInfoScreen(res.data),
       };
     }
   }
@@ -350,7 +307,7 @@ export function subscribeInfoScreenUpdates(onUpdate) {
 }
 
 /**
- * Publishes a banner to POST /api/v1/announcements (when backend is online) and local sync store.
+ * Publishes a lobby banner to POST /api/v1/announcements (is_banner: true) and local sync store.
  *
  * @param {string | null} locationSlug - Target location slug, or null when scope is 'all'.
  * @param {Object} bannerData - Banner payload (title, message, severity, expiresAt, scope, locationId).
@@ -359,6 +316,7 @@ export function subscribeInfoScreenUpdates(onUpdate) {
 export async function publishBanner(locationSlug, bannerData) {
   const title = bannerData.title?.trim() || '';
   const message = bannerData.message?.trim() || '';
+  const severity = bannerData.severity === 'urgent' ? 'urgent' : 'info';
   const locationId =
     bannerData.scope === 'all' || !locationSlug
       ? null
@@ -372,6 +330,8 @@ export async function publishBanner(locationSlug, bannerData) {
       title_en: title,
       message_fi: message,
       message_en: message,
+      is_banner: true,
+      severity,
       show_on_kiosk: true,
       is_active: true,
     },
@@ -382,7 +342,7 @@ export async function publishBanner(locationSlug, bannerData) {
     id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : `bnr-${Date.now()}`,
     title,
     message,
-    severity: bannerData.severity === 'urgent' ? 'urgent' : 'info',
+    severity,
     scope: bannerData.scope === 'all' ? 'all' : 'location',
     active: true,
     publishedAt: new Date().toISOString(),
@@ -403,8 +363,7 @@ export async function publishBanner(locationSlug, bannerData) {
 }
 
 /**
- * Clears the active banner via DELETE /api/v1/announcements/:id (when numeric backend ID exists)
- * and updates local sync store.
+ * Clears the active banner via DELETE /api/v1/announcements/:id and updates local sync store.
  *
  * @param {string | null} locationSlug - Location slug, or null to clear global banner.
  * @param {number | string} [bannerId] - Optional backend announcement ID to delete.
@@ -429,11 +388,12 @@ export async function clearBanner(locationSlug, bannerId) {
 }
 
 /**
- * Updates the configured HSL stops (max 2) for a location and syncs primary hsl_stop_id to backend.
+ * Updates the configured HSL stops (max 2) for a location and syncs both hsl_stop_id
+ * and hsl_stop_id_2 to PUT /api/v1/locations/:id.
  *
  * @param {string} locationSlug - Target location slug.
  * @param {Array<Object>} stops - Up to 2 HSL stop objects ({gtfsId, name, code, platformCode}).
- * @param {number | null} [locationId=null] - Numeric backend location ID for PUT /api/v1/locations/:id.
+ * @param {number | null} [locationId=null] - Numeric backend location ID.
  */
 export async function setLocationHslStops(
   locationSlug,
@@ -445,7 +405,10 @@ export async function setLocationHslStops(
   if (locationId) {
     await apiRequest(`/locations/${locationId}`, {
       method: 'PUT',
-      body: {hsl_stop_id: limited[0]?.gtfsId || null},
+      body: {
+        hsl_stop_id: limited[0]?.gtfsId || null,
+        hsl_stop_id_2: limited[1]?.gtfsId || null,
+      },
     });
   }
 
@@ -458,7 +421,8 @@ export async function setLocationHslStops(
 }
 
 /**
- * Adds a location announcement to backend (/api/v1/announcements) and local sync store.
+ * Adds or deletes a non-banner location announcement in backend (/api/v1/announcements)
+ * and updates local sync store.
  *
  * @param {string} locationSlug - Target location slug.
  * @param {Array<Object>} announcements - Updated announcements list.
@@ -478,6 +442,8 @@ export async function saveAnnouncements(
         title_en: syncAction.item.title,
         message_fi: syncAction.item.body,
         message_en: syncAction.item.body,
+        is_banner: false,
+        severity: 'info',
         show_on_kiosk: true,
         is_active: true,
       },

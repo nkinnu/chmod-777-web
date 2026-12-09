@@ -1,7 +1,12 @@
 import {useState} from 'react';
 import {useOutletContext} from 'react-router';
 import Button from '../../components/Button';
-import {getLocationName} from '../../services/adminService';
+import {
+  createUserInBackend,
+  deleteUserInBackend,
+  getLocationName,
+  updateUserInBackend,
+} from '../../services/adminService';
 
 const ROLES = ['Admin', 'Frontdesk', 'Ohjaaja'];
 const SHIFT_STATES = ['Paikalla', 'Vuorossa', 'Vapaalla'];
@@ -24,18 +29,30 @@ function AdminStaff() {
     roleFilter === 'all' ? true : member.role === roleFilter
   );
 
-  const handleAddStaff = (event) => {
+  const handleAddStaff = async (event) => {
     event.preventDefault();
     if (!name.trim() || !email.trim()) {
       return;
     }
 
-    const newStaff = {
-      id: Date.now(),
+    const resolvedSlug = role === 'Admin' ? 'all' : locationSlug;
+    const locObj = (adminState.locations || []).find(
+      (l) => l.slug === resolvedSlug
+    );
+    const apiRes = await createUserInBackend({
       name: name.trim(),
       email: email.trim(),
       role,
-      locationSlug: role === 'Admin' ? 'all' : locationSlug,
+      homeLocationId: resolvedSlug === 'all' ? null : locObj?.id || null,
+      shiftStatus: 'Paikalla',
+    });
+
+    const newStaff = {
+      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now(),
+      name: name.trim(),
+      email: email.trim(),
+      role,
+      locationSlug: resolvedSlug,
       shiftStatus: 'Paikalla',
     };
 
@@ -48,7 +65,18 @@ function AdminStaff() {
     setEmail('');
   };
 
-  const handleUpdateStaffField = (id, field, value) => {
+  const handleUpdateStaffField = async (id, field, value) => {
+    if (field === 'role') {
+      await updateUserInBackend(id, {role: value});
+    } else if (field === 'shiftStatus') {
+      await updateUserInBackend(id, {shiftStatus: value});
+    } else if (field === 'locationSlug') {
+      const locObj = (adminState.locations || []).find((l) => l.slug === value);
+      await updateUserInBackend(id, {
+        homeLocationId: value === 'all' ? null : locObj?.id || null,
+      });
+    }
+
     updateAdminState((prev) => ({
       ...prev,
       staff: (prev.staff || []).map((member) =>
@@ -57,7 +85,8 @@ function AdminStaff() {
     }));
   };
 
-  const handleRemoveStaff = (id) => {
+  const handleRemoveStaff = async (id) => {
+    await deleteUserInBackend(id);
     updateAdminState((prev) => ({
       ...prev,
       staff: (prev.staff || []).filter((member) => member.id !== id),

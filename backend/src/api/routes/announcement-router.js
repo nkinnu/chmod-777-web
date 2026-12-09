@@ -5,13 +5,13 @@ import {
   putAnnouncement,
   deleteAnnouncement,
 } from '../controllers/announcement-controller.js';
-import {adminOnly, optionalAuth} from '../../middlewares/authentication.js';
+import {optionalAuth, staffOrAdmin} from '../../middlewares/authentication.js';
 
 const router = express.Router();
 
 router.get('/', optionalAuth, getAnnouncements);
-router.post('/', adminOnly, postAnnouncement);
-router.put('/:id', adminOnly, putAnnouncement);
-router.delete('/:id', adminOnly, deleteAnnouncement);
+router.post('/', staffOrAdmin, postAnnouncement);
+router.put('/:id', staffOrAdmin, putAnnouncement);
+router.delete('/:id', staffOrAdmin, deleteAnnouncement);
 
 export default router;

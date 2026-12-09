@@ -50,7 +50,7 @@ function AdminInfoScreens() {
   const selectedLocation =
     locations.find((loc) => loc.slug === selectedSlug) || locations[0] || null;
   const selectedToken = selectedLocation
-    ? getTokenForLocationId(selectedLocation.id)
+    ? getTokenForLocationId(selectedLocation)
     : null;
   const tvUrl = selectedLocation
     ? getLocationInfoScreenUrl(selectedLocation, true)

@@ -5,7 +5,10 @@ import {
   archiveLocationInBackend,
   createLocationInBackend,
   createLocationSlug,
+  createRoomInBackend,
+  deleteRoomInBackend,
   updateLocationInBackend,
+  updateRoomInBackend,
 } from '../../services/adminService';
 
 const ROOM_TYPES = [
@@ -118,19 +121,29 @@ function AdminLocations() {
       : [];
 
     const draftPayload = {
+      slug,
       name: locName.trim(),
       city: locCity.trim(),
       address: locAddress.trim(),
       weekdays: locWeekdays.trim() || '06.00-23.00',
       saturday: locSaturday.trim() || '08.00-22.00',
       sunday: locSunday.trim() || '09.00-21.00',
+      dailyCapacity: Number(locDailyCapacity) || 180,
     };
 
     const apiRes = await createLocationInBackend(draftPayload);
+    const createdId = apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now();
+    if (apiRes.ok && apiRes.data?.id && initialRoom[0]) {
+      const roomRes = await createRoomInBackend(createdId, initialRoom[0]);
+      if (roomRes.ok && roomRes.data?.id) {
+        initialRoom[0].id = roomRes.data.id;
+      }
+    }
 
     const newLocation = {
-      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : Date.now(),
+      id: createdId,
       slug,
+      screen_token: apiRes.data?.screen_token || null,
       ...draftPayload,
       rooms: initialRoom,
     };
@@ -189,17 +202,22 @@ function AdminLocations() {
     setFeedback(`Toimipaikka "${name}" poistettu.`);
   };
 
-  const handleAddRoom = (event) => {
+  const handleAddRoom = async (event) => {
     event.preventDefault();
     if (!activeLocation || !roomName.trim()) {
       return;
     }
 
-    const newRoom = {
-      id: `room-${Date.now()}`,
+    const draftRoom = {
       name: roomName.trim(),
       type: roomType,
       capacity: Math.max(1, Number(roomCapacity) || 15),
+    };
+
+    const apiRes = await createRoomInBackend(activeLocation.id, draftRoom);
+    const newRoom = {
+      id: apiRes.ok && apiRes.data?.id ? apiRes.data.id : `room-${Date.now()}`,
+      ...draftRoom,
     };
 
     updateAdminState((prev) => ({
@@ -218,9 +236,17 @@ function AdminLocations() {
     );
   };
 
-  const handleAdjustRoomCapacity = (roomId, delta) => {
+  const handleAdjustRoomCapacity = async (roomId, delta) => {
     if (!activeLocation) {
       return;
+    }
+
+    const targetRoom = (activeLocation.rooms || []).find((r) => r.id === roomId);
+    const nextCapacity = Math.max(1, (targetRoom?.capacity || 20) + delta);
+    if (typeof roomId === 'number') {
+      await updateRoomInBackend(activeLocation.id, roomId, {
+        capacity: nextCapacity,
+      });
     }
 
     updateAdminState((prev) => ({
@@ -232,18 +258,20 @@ function AdminLocations() {
         return {
           ...loc,
           rooms: (loc.rooms || []).map((room) =>
-            room.id === roomId
-              ? {...room, capacity: Math.max(1, room.capacity + delta)}
-              : room
+            room.id === roomId ? {...room, capacity: nextCapacity} : room
           ),
         };
       }),
     }));
   };
 
-  const handleRemoveRoom = (roomId, name) => {
+  const handleRemoveRoom = async (roomId, name) => {
     if (!activeLocation) {
       return;
+    }
+
+    if (typeof roomId === 'number') {
+      await deleteRoomInBackend(activeLocation.id, roomId);
     }
 
     updateAdminState((prev) => ({

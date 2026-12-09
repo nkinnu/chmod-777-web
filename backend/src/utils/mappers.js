@@ -1,20 +1,39 @@
 // Muuttaa tietokannan rivit API-suunnitelman JSON-muotoon.
 import {hhmm, toIso} from './dates.js';
 
-export const mapLocation = (r) => ({
+export const mapRoom = (r) => ({
   id: r.id,
+  location_id: r.location_id,
   name: r.name,
-  address: r.address,
-  description_fi: r.description_fi,
-  description_en: r.description_en,
-  opening_hours: r.opening_hours,
-  hsl_stop_id: r.hsl_stop_id,
-  is_active: !!r.is_active,
+  type: r.type,
+  capacity: r.capacity,
 });
+
+export const mapLocation = (r, rooms = undefined) => {
+  const mapped = {
+    id: r.id,
+    slug: r.slug || null,
+    name: r.name,
+    address: r.address,
+    description_fi: r.description_fi,
+    description_en: r.description_en,
+    opening_hours: r.opening_hours,
+    hsl_stop_id: r.hsl_stop_id,
+    hsl_stop_id_2: r.hsl_stop_id_2 || null,
+    screen_token: r.screen_token || null,
+    daily_capacity: r.daily_capacity ?? 180,
+    occupancy_percent: r.occupancy_percent ?? 0,
+    is_active: !!r.is_active,
+  };
+  if (rooms !== undefined) mapped.rooms = rooms.map(mapRoom);
+  return mapped;
+};
 
 export const mapClass = (r, date, booked) => ({
   id: r.id,
   location_id: r.location_id,
+  room_id: r.room_id || null,
+  room_name: r.room_name || '',
   title_fi: r.title_fi,
   title_en: r.title_en,
   description_fi: r.description_fi,
@@ -45,6 +64,8 @@ export const mapProduct = (r) => ({
   category: r.category,
   price: Number(r.price),
   requires_size_selection: !!r.requires_size_selection,
+  total_stock: r.total_stock ?? 10,
+  available_stock: r.available_stock ?? 10,
   available: !!r.available,
 });
 
@@ -55,6 +76,8 @@ export const mapAnnouncement = (r) => ({
   title_en: r.title_en,
   message_fi: r.message_fi,
   message_en: r.message_en,
+  is_banner: !!r.is_banner,
+  severity: r.severity || 'info',
   starts_at: toIso(r.starts_at),
   ends_at: toIso(r.ends_at),
   show_on_kiosk: !!r.show_on_kiosk,
@@ -68,7 +91,13 @@ export const mapBooking = (r, items, withUser = false) => {
     status: r.status,
     location_id: r.location_id,
     total_price: Number(r.total_price),
-    class_info: {id: r.class_id, title: r.title_fi, title_en: r.title_en, date: r.event_date, time: hhmm(r.start_time)},
+    class_info: {
+      id: r.class_id,
+      title: r.title_fi,
+      title_en: r.title_en,
+      date: r.event_date,
+      time: hhmm(r.start_time),
+    },
     rentals: items.map((i) => ({
       item: i.title_fi,
       item_en: i.title_en,

@@ -39,7 +39,7 @@ function FrontdeskDashboard() {
     }
 
     let cancelled = false;
-    const token = getTokenForLocationId(activeLocation.id);
+    const token = getTokenForLocationId(activeLocation);
 
     const loadBanner = async () => {
       const res = await fetchInfoScreenByToken(token);
@@ -55,7 +55,7 @@ function FrontdeskDashboard() {
       cancelled = true;
       unsubscribe();
     };
-  }, [activeLocation?.id]);
+  }, [activeLocation]);
 
   const locationClasses = (adminState.classes || []).filter(
     (item) => item.locationSlug === activeLocationSlug

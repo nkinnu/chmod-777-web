@@ -9,6 +9,8 @@ const LEVELS = ['beginner', 'intermediate', 'pro', 'all'];
 
 const spec = {
   location_id: {type: 'int', required: true, min: 1},
+  room_id: {type: 'int', min: 1, nullable: true},
+  room_name: {type: 'string', max: 100, default: ''},
   title_fi: {type: 'string', required: true, max: 150},
   title_en: {type: 'string', required: true, max: 150},
   description_fi: {type: 'string', max: 2000, default: ''},

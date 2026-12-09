@@ -18,6 +18,8 @@ const spec = {
   category: {type: 'enum', required: true, values: CATEGORIES},
   price: {type: 'number', required: true, min: 0, max: 10000},
   requires_size_selection: {type: 'bool', default: false},
+  total_stock: {type: 'int', min: 0, max: 5000, default: 10},
+  available_stock: {type: 'int', min: 0, max: 5000, default: 10},
   available: {type: 'bool', default: true},
 };
 

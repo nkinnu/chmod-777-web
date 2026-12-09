@@ -66,12 +66,12 @@ const ROLE_TO_FI = {
   instructor: 'Ohjaaja',
 };
 
-/**
- * Hydrates each location with a rooms array if missing from persisted data.
- *
- * @param {Array<Object>} locationList - Locations array.
- * @returns {Array<Object>} Normalized locations array with rooms.
- */
+const ROLE_FI_TO_API = {
+  Admin: 'admin',
+  Frontdesk: 'frontdesk',
+  Ohjaaja: 'ohjaaja',
+};
+
 function hydrateLocations(locationList) {
   return (locationList || initialLocations).map((loc) => ({
     ...loc,
@@ -81,12 +81,6 @@ function hydrateLocations(locationList) {
   }));
 }
 
-/**
- * Normalizes legacy 'Personal Trainer' role names in persisted mock data to 'Ohjaaja'.
- *
- * @param {Array<Object>} staffList - Staff array.
- * @returns {Array<Object>} Normalized staff array.
- */
 function normalizeStaffRoles(staffList) {
   return (staffList || initialStaff).map((member) =>
     member.role === 'Personal Trainer' ? {...member, role: 'Ohjaaja'} : member
@@ -123,11 +117,6 @@ export function createLocationSlug(value, existingLocations = []) {
   return `${base}-${suffix}`;
 }
 
-/**
- * Loads the persisted admin mock store from localStorage, merged with defaults.
- *
- * @returns {Object} Full admin state object.
- */
 export function loadAdminState() {
   const defaults = {
     locations: hydrateLocations(initialLocations),
@@ -159,11 +148,6 @@ export function loadAdminState() {
   }
 }
 
-/**
- * Persists the admin state cache to localStorage.
- *
- * @param {Object} state - Next admin state object.
- */
 export function saveAdminState(state) {
   try {
     window.localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
@@ -172,22 +156,28 @@ export function saveAdminState(state) {
   }
 }
 
-/**
- * Maps a live backend location row into the frontend admin location shape.
- *
- * @param {Object} row - Location object from /api/v1/locations.
- * @param {Array<Object>} localLocations - Existing local locations for room preservation.
- * @returns {Object} Normalized frontend location.
- */
+function parseOpeningHours(openingHours = '', fallback = {}) {
+  const maPe = openingHours.match(/Ma-Pe\s+([0-9.:-]+)/i)?.[1];
+  const la = openingHours.match(/La\s+([0-9.:-]+)/i)?.[1];
+  const su = openingHours.match(/Su\s+([0-9.:-]+)/i)?.[1];
+  return {
+    weekdays: maPe || fallback.weekdays || openingHours || '06.00-23.00',
+    saturday: la || fallback.saturday || openingHours || '08.00-22.00',
+    sunday: su || fallback.sunday || openingHours || '09.00-21.00',
+  };
+}
+
 function mapBackendLocation(row, localLocations) {
   const existingById = localLocations.find((loc) => loc.id === row.id);
   const slug =
+    row.slug ||
     existingById?.slug ||
     createLocationSlug(row.name, localLocations.filter((l) => l.id !== row.id));
   const cityMatch = (row.address || '').match(/\d{5}\s+([A-Za-zÅÄÖåäö-]+)/);
   const city = cityMatch
     ? cityMatch[1]
     : existingById?.city || row.name.split(' ').slice(-1)[0] || '';
+  const hours = parseOpeningHours(row.opening_hours, existingById || {});
 
   return {
     id: row.id,
@@ -196,22 +186,27 @@ function mapBackendLocation(row, localLocations) {
     city,
     address: row.address || '',
     opening_hours: row.opening_hours || '',
-    weekdays: existingById?.weekdays || row.opening_hours || '06.00-23.00',
-    saturday: existingById?.saturday || row.opening_hours || '08.00-22.00',
-    sunday: existingById?.sunday || row.opening_hours || '09.00-21.00',
+    weekdays: hours.weekdays,
+    saturday: hours.saturday,
+    sunday: hours.sunday,
     hsl_stop_id: row.hsl_stop_id || null,
+    hsl_stop_id_2: row.hsl_stop_id_2 || null,
+    screen_token: row.screen_token || null,
+    daily_capacity: row.daily_capacity ?? 180,
+    occupancy_percent: row.occupancy_percent ?? 0,
     is_active: row.is_active !== false,
-    rooms: existingById?.rooms || initialLocationRooms[slug] || [],
+    rooms: Array.isArray(row.rooms)
+      ? row.rooms
+      : existingById?.rooms || initialLocationRooms[slug] || [],
   };
 }
 
 /**
- * Fetches live admin data from /api/v1 endpoints when the backend is online,
- * merging with local rooms/metrics extensions not yet present in MariaDB.
+ * Fetches live admin/frontdesk data from /api/v1 endpoints when the backend is online.
  *
- * @param {Object} currentState - Current local admin state.
+ * @param {Object} currentState - Current local state.
  * @param {AbortSignal} [signal] - Optional abort signal.
- * @returns {Promise<{online: boolean, state: Object}>} Hydrated admin state.
+ * @returns {Promise<{online: boolean, state: Object}>} Hydrated state.
  */
 export async function fetchLiveAdminState(currentState, signal) {
   const [locRes, classRes, productRes, bookingsRes, usersRes] =
@@ -233,21 +228,24 @@ export async function fetchLiveAdminState(currentState, signal) {
     const mappedLocations = [];
     for (const row of locRes.data) {
       mappedLocations.push(
-        mapBackendLocation(row, [...(currentState.locations || []), ...mappedLocations])
+        mapBackendLocation(row, [
+          ...(currentState.locations || []),
+          ...mappedLocations,
+        ])
       );
     }
     next.locations = mappedLocations;
 
     const nextMetrics = {...(currentState.locationMetrics || {})};
     for (const loc of mappedLocations) {
-      if (!nextMetrics[loc.slug]) {
-        nextMetrics[loc.slug] = {
-          visitorsToday: 0,
-          dailyCapacity: 180,
-          classOccupancyPercent: 0,
-          activeMembers: 0,
-        };
-      }
+      const cap = loc.daily_capacity || 180;
+      const prev = nextMetrics[loc.slug] || {};
+      nextMetrics[loc.slug] = {
+        visitorsToday: Math.round((cap * (loc.occupancy_percent || 0)) / 100),
+        dailyCapacity: cap,
+        classOccupancyPercent: prev.classOccupancyPercent ?? 74,
+        activeMembers: prev.activeMembers ?? 250,
+      };
     }
     next.locationMetrics = nextMetrics;
   }
@@ -260,7 +258,10 @@ export async function fetchLiveAdminState(currentState, signal) {
     next.classes = classRes.data.map((cls) => ({
       id: cls.id,
       locationId: cls.location_id,
-      locationSlug: slugByLocationId.get(cls.location_id) || next.locations[0]?.slug || 'helsinki',
+      locationSlug:
+        slugByLocationId.get(cls.location_id) ||
+        next.locations[0]?.slug ||
+        'helsinki',
       name: cls.title_fi || cls.title_en,
       category: CATEGORY_EN_TO_FI[cls.category] || cls.category,
       backendCategory: cls.category,
@@ -269,7 +270,8 @@ export async function fetchLiveAdminState(currentState, signal) {
       date: cls.date || '',
       time: (cls.start_time || '').replace(':', '.'),
       duration: cls.duration_minutes || 60,
-      room: cls.level ? `Taso: ${cls.level}` : 'Sali 1',
+      room: cls.room_name || (cls.level ? `Taso: ${cls.level}` : 'Sali 1'),
+      roomId: cls.room_id || null,
       instructor: cls.instructor || '—',
       capacity: cls.capacity || 0,
       booked: cls.booked_slots || 0,
@@ -291,8 +293,8 @@ export async function fetchLiveAdminState(currentState, signal) {
         ? slugByLocationId.get(prod.location_id) || 'all'
         : 'all',
       price: prod.price,
-      totalStock: prod.available ? 10 : 0,
-      availableStock: prod.available ? 10 : 0,
+      totalStock: prod.total_stock ?? 10,
+      availableStock: prod.available_stock ?? (prod.available ? 10 : 0),
       available: Boolean(prod.available),
     }));
   }
@@ -311,10 +313,13 @@ export async function fetchLiveAdminState(currentState, signal) {
         category: b.rentals?.length ? 'Väline + tunti' : 'Tuntivaraus',
         customerName: b.user?.name || 'Asiakas',
         locationSlug:
-          slugByLocationId.get(b.location_id) || next.locations[0]?.slug || 'helsinki',
+          slugByLocationId.get(b.location_id) ||
+          next.locations[0]?.slug ||
+          'helsinki',
         startDate: b.class_info?.date || '',
         dueDate: `${b.class_info?.date || ''} ${b.class_info?.time || ''}`.trim(),
-        quantity: (b.rentals || []).reduce((s, r) => s + (r.quantity || 1), 0) || 1,
+        quantity:
+          (b.rentals || []).reduce((s, r) => s + (r.quantity || 1), 0) || 1,
         status: BOOKING_STATUS_TO_FI[b.status] || b.status,
       };
     });
@@ -329,10 +334,13 @@ export async function fetchLiveAdminState(currentState, signal) {
         id: u.id,
         name: u.name,
         email: u.email,
-        phone: '—',
-        membershipPlan: 'Perus',
-        locationSlug: next.locations[0]?.slug || 'helsinki',
-        status: 'Aktiivinen',
+        phone: u.phone || '—',
+        membershipPlan: u.membership_plan || 'Perus',
+        locationSlug:
+          (u.home_location_id && slugByLocationId.get(u.home_location_id)) ||
+          next.locations[0]?.slug ||
+          'helsinki',
+        status: u.membership_status || 'Aktiivinen',
         joinedAt: (u.created_at || '').slice(0, 10),
       }));
     }
@@ -343,8 +351,10 @@ export async function fetchLiveAdminState(currentState, signal) {
         name: u.name,
         email: u.email,
         role: ROLE_TO_FI[u.role] || 'Admin',
-        locationSlug: 'all',
-        shiftStatus: 'Paikalla',
+        locationSlug: u.home_location_id
+          ? slugByLocationId.get(u.home_location_id) || 'all'
+          : 'all',
+        shiftStatus: u.shift_status || 'Paikalla',
       }));
     }
   }
@@ -353,36 +363,26 @@ export async function fetchLiveAdminState(currentState, signal) {
   return {online: true, state: next};
 }
 
-/**
- * Creates a new location in backend POST /api/v1/locations when online.
- *
- * @param {Object} locationData - Frontend location payload.
- * @returns {Promise<{online: boolean, ok: boolean, data: Object | null, error: Object | null}>} API result.
- */
 export function createLocationInBackend(locationData) {
   const openingHours = `Ma-Pe ${locationData.weekdays}, La ${locationData.saturday}, Su ${locationData.sunday}`;
   return apiRequest('/locations', {
     method: 'POST',
     body: {
+      slug: locationData.slug,
       name: locationData.name,
       address: `${locationData.address}, ${locationData.city}`,
       description_fi: '',
       description_en: '',
       opening_hours: openingHours,
       hsl_stop_id: locationData.hsl_stop_id || null,
+      hsl_stop_id_2: locationData.hsl_stop_id_2 || null,
+      daily_capacity: Number(locationData.dailyCapacity) || 180,
       occupancy_percent: 0,
       is_active: true,
     },
   });
 }
 
-/**
- * Updates a location's address and opening hours in backend PUT /api/v1/locations/:id.
- *
- * @param {number} id - Numeric location ID.
- * @param {Object} fields - Updated location fields.
- * @returns {Promise<Object>} API result.
- */
 export function updateLocationInBackend(id, fields) {
   const openingHours = `Ma-Pe ${fields.weekdays}, La ${fields.saturday}, Su ${fields.sunday}`;
   return apiRequest(`/locations/${id}`, {
@@ -394,28 +394,41 @@ export function updateLocationInBackend(id, fields) {
   });
 }
 
-/**
- * Archives a location in backend DELETE /api/v1/locations/:id.
- *
- * @param {number} id - Numeric location ID.
- * @returns {Promise<Object>} API result.
- */
 export function archiveLocationInBackend(id) {
   return apiRequest(`/locations/${id}`, {method: 'DELETE'});
 }
 
-/**
- * Creates a guided class in backend POST /api/v1/classes.
- *
- * @param {Object} cls - Frontend class payload.
- * @param {number} locationId - Numeric backend location ID.
- * @returns {Promise<Object>} API result.
- */
+export function createRoomInBackend(locationId, room) {
+  return apiRequest(`/locations/${locationId}/rooms`, {
+    method: 'POST',
+    body: {
+      name: room.name,
+      type: room.type,
+      capacity: Number(room.capacity) || 20,
+    },
+  });
+}
+
+export function updateRoomInBackend(locationId, roomId, fields) {
+  return apiRequest(`/locations/${locationId}/rooms/${roomId}`, {
+    method: 'PATCH',
+    body: fields,
+  });
+}
+
+export function deleteRoomInBackend(locationId, roomId) {
+  return apiRequest(`/locations/${locationId}/rooms/${roomId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function createClassInBackend(cls, locationId) {
   return apiRequest('/classes', {
     method: 'POST',
     body: {
       location_id: Number(locationId),
+      room_id: cls.roomId || null,
+      room_name: cls.room || '',
       title_fi: cls.name,
       title_en: cls.name,
       description_fi: cls.room ? `Tila: ${cls.room}` : '',
@@ -432,23 +445,10 @@ export function createClassInBackend(cls, locationId) {
   });
 }
 
-/**
- * Deletes a guided class in backend DELETE /api/v1/classes/:id.
- *
- * @param {number} id - Numeric class ID.
- * @returns {Promise<Object>} API result.
- */
 export function deleteClassInBackend(id) {
   return apiRequest(`/classes/${id}`, {method: 'DELETE'});
 }
 
-/**
- * Advances a booking status via PATCH /api/v1/admin/bookings/:id/status.
- *
- * @param {number} bookingId - Backend booking ID.
- * @param {'prepared' | 'completed' | 'cancelled'} status - Next backend status.
- * @returns {Promise<Object>} API result.
- */
 export function updateBookingStatusInBackend(bookingId, status) {
   return apiRequest(`/admin/bookings/${bookingId}/status`, {
     method: 'PATCH',
@@ -456,14 +456,56 @@ export function updateBookingStatusInBackend(bookingId, status) {
   });
 }
 
-/**
- * Resolves the opaque lobby infoscreen URL for a location slug or location object.
- *
- * @param {string | Object} locationOrSlug - Location slug or location object with id/slug.
- * @param {boolean} [kiosk=true] - Appends ?kiosk=true for lobby TV use.
- * @returns {string | null} Relative infoscreen URL or null if not mapped.
- */
+export function updateProductStockInBackend(productId, availableStock) {
+  return apiRequest(`/products/${productId}`, {
+    method: 'PUT',
+    body: {
+      available_stock: Number(availableStock),
+      available: Number(availableStock) > 0,
+    },
+  });
+}
+
+export function createUserInBackend(userData) {
+  return apiRequest('/users', {
+    method: 'POST',
+    body: {
+      name: userData.name,
+      email: userData.email,
+      phone: userData.phone || '',
+      role: ROLE_FI_TO_API[userData.role] || userData.role || 'customer',
+      home_location_id: userData.homeLocationId || null,
+      shift_status: userData.shiftStatus || 'Paikalla',
+      membership_plan: userData.membershipPlan || null,
+      membership_status: userData.status || 'Aktiivinen',
+    },
+  });
+}
+
+export function updateUserInBackend(id, fields) {
+  const payload = {};
+  if (fields.role) payload.role = ROLE_FI_TO_API[fields.role] || fields.role;
+  if ('homeLocationId' in fields)
+    payload.home_location_id = fields.homeLocationId;
+  if (fields.shiftStatus) payload.shift_status = fields.shiftStatus;
+  if (fields.membershipStatus)
+    payload.membership_status = fields.membershipStatus;
+  if (fields.membershipPlan) payload.membership_plan = fields.membershipPlan;
+
+  return apiRequest(`/users/${id}`, {method: 'PATCH', body: payload});
+}
+
+export function deleteUserInBackend(id) {
+  return apiRequest(`/users/${id}`, {method: 'DELETE'});
+}
+
 export function getLocationInfoScreenUrl(locationOrSlug, kiosk = true) {
+  if (typeof locationOrSlug === 'object' && locationOrSlug?.screen_token) {
+    return kiosk
+      ? `/infonaytto/${locationOrSlug.screen_token}?kiosk=true`
+      : `/infonaytto/${locationOrSlug.screen_token}`;
+  }
+
   const slug =
     typeof locationOrSlug === 'string' ? locationOrSlug : locationOrSlug?.slug;
   const id =
@@ -485,12 +527,6 @@ export function getLocationInfoScreenUrl(locationOrSlug, kiosk = true) {
   return kiosk ? `/infonaytto/${token}?kiosk=true` : `/infonaytto/${token}`;
 }
 
-/**
- * Computes headline KPI stats for the Admin Dashboard overview from current state.
- *
- * @param {Object} adminState - Current admin state from loadAdminState().
- * @returns {Object} Computed overview statistics.
- */
 export function computeAdminStats(adminState) {
   const baseActiveMembers = Object.values(
     adminState.locationMetrics || {}
@@ -526,13 +562,6 @@ export function computeAdminStats(adminState) {
   };
 }
 
-/**
- * Returns display name for a location slug or 'Kaikki toimipaikat' for 'all'.
- *
- * @param {string} slug - Location slug or 'all'.
- * @param {Array<Object>} [locationList=initialLocations] - Available locations.
- * @returns {string} Human-readable location name.
- */
 export function getLocationName(slug, locationList = initialLocations) {
   if (slug === 'all') {
     return 'Kaikki toimipaikat';
