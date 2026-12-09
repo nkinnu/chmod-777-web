@@ -2,34 +2,41 @@ const API_BASE = '/api/v1';
 const AUTH_STORAGE_KEY = 'moveit_auth_v1';
 
 /**
- * Reads stored JWT token and user info from localStorage.
+ * Reads stored JWT token and user info from localStorage/sessionStorage.
  *
- * @returns {{token: string, user: Object} | null} Stored auth session or null.
+ * @returns {{token: string, user: Object | null} | null} Stored auth session or null.
  */
 export function getStoredAuth() {
   try {
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) {
-      return null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.token) {
+        return parsed;
+      }
     }
-    const parsed = JSON.parse(raw);
-    if (!parsed?.token || !parsed?.user) {
-      return null;
+    const sessionToken = window.sessionStorage.getItem('token');
+    if (sessionToken) {
+      return {token: sessionToken, user: null};
     }
-    return parsed;
+    return null;
   } catch {
     return null;
   }
 }
 
 /**
- * Persists JWT token and user info to localStorage.
+ * Persists JWT token and user info to both localStorage and sessionStorage
+ * so customer, admin, and frontdesk views share one unified session.
  *
  * @param {{token: string, user: Object}} session - Auth session payload.
  */
 export function setStoredAuth(session) {
   try {
     window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    if (session?.token) {
+      window.sessionStorage.setItem('token', session.token);
+    }
   } catch {
     // Ignore storage quota errors in restricted browsing modes.
   }
@@ -41,6 +48,7 @@ export function setStoredAuth(session) {
 export function clearStoredAuth() {
   try {
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.sessionStorage.removeItem('token');
   } catch {
     // Ignore storage errors.
   }
@@ -152,6 +160,34 @@ export async function loginRequest(email, password) {
   const res = await apiRequest('/auth/login', {
     method: 'POST',
     body: {email, password},
+    auth: false,
+  });
+
+  if (res.ok && res.data?.token && res.data?.user) {
+    setStoredAuth({token: res.data.token, user: res.data.user});
+    return {
+      online: true,
+      ok: true,
+      token: res.data.token,
+      user: res.data.user,
+    };
+  }
+
+  return res;
+}
+
+/**
+ * Registers a new customer account against POST /api/v1/auth/register.
+ *
+ * @param {string} name - Full name.
+ * @param {string} email - User email.
+ * @param {string} password - User password (min 8 chars).
+ * @returns {Promise<{online: boolean, ok: boolean, user?: Object, token?: string, error?: Object}>} Registration result.
+ */
+export async function registerRequest(name, email, password) {
+  const res = await apiRequest('/auth/register', {
+    method: 'POST',
+    body: {name, email, password},
     auth: false,
   });
 

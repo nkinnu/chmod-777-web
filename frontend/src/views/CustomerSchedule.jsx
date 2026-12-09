@@ -1,56 +1,95 @@
 import Button from '../components/Button';
-
-// MOCK DATA
-const weekDays = [
-  {day: 'Maanantai', date: '30.11.'},
-  {day: 'Tiistai', date: '1.12.'},
-  {day: 'Keskiviikko', date: '2.12.'},
-  {day: 'Torstai', date: '3.12.'},
-  {day: 'Perjantai', date: '4.12.'},
-  {day: 'Lauantai', date: '5.12.'},
-  {day: 'Sunnuntai', date: '6.12.'},
-];
+import {useState} from 'react';
 
 /**
  * Displays the customers weekly schedule.
  *
  * @param {Object} props - Component props.
- * @param {Array} props.workouts - Workout information.
+ * @param {Array} props.bookedWorkouts - Upcoming bookings.
  * @param {Function} props.onCancel - Booking cancellation handler.
  * @returns Customer schedule view.
  */
-function CustomerSchedule({workouts, onCancel}) {
-  const bookedWorkouts = workouts.filter((workout) => workout.booked);
+function CustomerSchedule({bookedWorkouts, onCancel}) {
+  const [selectedWeek, setSelectedWeek] = useState(0);
+
+  // Find the Monday of the selected week
+  const monday = new Date();
+  let day = monday.getDay();
+
+  if (day === 0) {
+    day = 7;
+  }
+
+  monday.setDate(monday.getDate() - day + 1 + selectedWeek * 7);
+
+  // Create the days of the week
+  const weekDays = [];
+
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + i);
+
+    weekDays.push({
+      day: date.toLocaleDateString('fi-FI', {weekday: 'long'}),
+      date: date.toLocaleDateString('fi-FI', {
+        day: 'numeric',
+        month: 'numeric',
+      }),
+      fullDate: date.toDateString(),
+    });
+  }
 
   return (
     <div>
       <h1 className="text-3xl font-bold mb-6">Minun aikatauluni</h1>
-      <h2 className="text-xl font-bold mb-4">30.11.-6.12.2026</h2>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <Button
+          onClick={() => setSelectedWeek(selectedWeek - 1)}
+          disabled={selectedWeek === 0}
+        >
+          Edellinen
+        </Button>
+
+        <h2 className="text-xl font-bold">
+          {weekDays[0].date} - {weekDays[6].date}
+        </h2>
+
+        <Button onClick={() => setSelectedWeek(selectedWeek + 1)}>
+          Seuraava
+        </Button>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-7 gap-2">
         {weekDays.map((weekDay) => (
           <section
-            key={weekDay.day}
+            key={weekDay.fullDate}
             className="bg-white rounded-lg shadow-sm overflow-hidden"
           >
             <div className="bg-primary p-3 text-center">
-              <h3 className="font-bold">{weekDay.day}</h3>
+              <h3 className="font-bold capitalize">{weekDay.day}</h3>
               <p>{weekDay.date}</p>
             </div>
+
             <div className="min-h-40 p-2 space-y-2">
               {bookedWorkouts
-                .filter((workout) => workout.date === weekDay.date)
+                .filter(
+                  (workout) =>
+                    new Date(workout.eventDate + 'T00:00:00').toDateString() ===
+                    weekDay.fullDate
+                )
                 .map((workout) => (
                   <article
-                    key={workout.id}
-                    className={`${workout.color} rounded-md p-3 text-sm`}
+                    key={workout.bookingId}
+                    className={`${workout.color || 'bg-primary'} rounded-md p-3 text-sm`}
                   >
                     <p>{workout.time}</p>
                     <h4 className="font-bold">{workout.name}</h4>
-                    <p>{workout.duration} min</p>
+                    {workout.duration && <p>{workout.duration} min</p>}
                     <p>{workout.location}</p>
 
                     <Button
-                      onClick={() => onCancel(workout.id)}
+                      onClick={() => onCancel(workout.bookingId)}
                       className="mt-2 w-full"
                     >
                       Peruuta

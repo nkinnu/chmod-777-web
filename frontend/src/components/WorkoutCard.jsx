@@ -29,6 +29,7 @@ function WorkoutCard({workout, selected, onBook, isPublic = false}) {
           {workout.time} - {workout.duration} min - {workout.location}
         </p>
         <p>Ohjaaja: {workout.instructor}</p>
+        <p>Hinta: {workout.price} €</p>
       </div>
       <div className="flex flex-col justify-center items-center gap-3 p-6">
         {workout.booked && !isPublic ? (
