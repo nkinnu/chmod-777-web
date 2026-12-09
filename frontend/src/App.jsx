@@ -1,7 +1,12 @@
 import {BrowserRouter, Route, Routes, Outlet, Navigate} from 'react-router';
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {fetchData} from './utils/api';
-import {clearStoredAuth, setStoredAuth} from './services/apiClient';
+import {
+  apiRequest,
+  clearStoredAuth,
+  setStoredAuth,
+} from './services/apiClient';
+import memberships from './data/memberships';
 import {weekdays, categories, categoryColors} from './data/workoutConstants';
 import BookingCart from './views/BookingCart';
 import TopNav from './components/TopNav';
@@ -48,6 +53,82 @@ const topNavLinks = [
   {to: '/toimipaikat', label: 'Toimipaikat'},
 ];
 
+const MEMBERSHIP_CACHE_KEY = 'moveit_customer_memberships_v1';
+
+const PLAN_ALIAS_TO_NAME = {
+  Perus: 'MoveIT',
+  Plus: 'MoveIT+',
+  VIP: 'MoveIT++',
+  MoveIT: 'MoveIT',
+  'MoveIT+': 'MoveIT+',
+  'MoveIT++': 'MoveIT++',
+};
+
+function resolveMembershipFromPlan(planName) {
+  if (!planName) {
+    return null;
+  }
+  const normalized = PLAN_ALIAS_TO_NAME[planName] || planName;
+  return memberships.find((m) => m.name === normalized) || null;
+}
+
+function loadCachedMembership(email) {
+  if (!email) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(MEMBERSHIP_CACHE_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    return resolveMembershipFromPlan(map[email.toLowerCase()]);
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedMembership(email, planName) {
+  if (!email) {
+    return;
+  }
+  try {
+    const raw = window.localStorage.getItem(MEMBERSHIP_CACHE_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[email.toLowerCase()] = planName || null;
+    window.localStorage.setItem(MEMBERSHIP_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+function mapClassRowsToWorkouts(classData, locationData) {
+  return classData.map((item) => {
+    const location = locationData.find(
+      (loc) => loc.id === item.location_id
+    );
+
+    return {
+      id: item.id,
+      name: item.title_fi,
+      category: categories[item.category],
+      color: categoryColors[item.category],
+      day: weekdays[item.weekday],
+      date: new Date(item.date + 'T00:00:00').toLocaleDateString('fi-FI', {
+        day: 'numeric',
+        month: 'numeric',
+      }),
+      eventDate: item.date,
+      description: item.description_fi,
+      time: item.start_time,
+      duration: item.duration_minutes,
+      location: location?.name || 'Tuntematon toimipaikka',
+      locationId: item.location_id,
+      instructor: item.instructor,
+      spotsLeft: item.available_slots,
+      price: item.price,
+      booked: false,
+    };
+  });
+}
+
 function App() {
   const [workouts, setWorkouts] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -59,50 +140,45 @@ function App() {
     Boolean(sessionStorage.getItem('token'))
   );
 
+  const refreshWorkouts = useCallback(async (knownLocations) => {
+    try {
+      const locationData =
+        knownLocations && knownLocations.length > 0
+          ? knownLocations
+          : await fetchData('/locations');
+      if (!knownLocations || knownLocations.length === 0) {
+        setLocations(locationData);
+      }
+
+      const classData = await fetchData('/classes');
+      setWorkouts(mapClassRowsToWorkouts(classData, locationData));
+    } catch (error) {
+      console.error(error);
+    }
+  }, []);
+
   // Fetch locations and workouts from the backend
   useEffect(() => {
-    async function getData() {
+    let cancelled = false;
+
+    async function loadInitialCatalog() {
       try {
         const locationData = await fetchData('/locations');
-        setLocations(locationData);
-
         const classData = await fetchData('/classes');
-
-        const updatedWorkouts = classData.map((item) => {
-          const location = locationData.find(
-            (location) => location.id === item.location_id
-          );
-
-          return {
-            id: item.id,
-            name: item.title_fi,
-            category: categories[item.category],
-            color: categoryColors[item.category],
-            day: weekdays[item.weekday],
-            date: new Date(item.date + 'T00:00:00').toLocaleDateString(
-              'fi-FI',
-              {day: 'numeric', month: 'numeric'}
-            ),
-            eventDate: item.date,
-            description: item.description_fi,
-            time: item.start_time,
-            duration: item.duration_minutes,
-            location: location?.name || 'Tuntematon toimipaikka',
-            locationId: item.location_id,
-            instructor: item.instructor,
-            spotsLeft: item.available_slots,
-            price: item.price,
-            booked: false,
-          };
-        });
-
-        setWorkouts(updatedWorkouts);
+        if (!cancelled) {
+          setLocations(locationData);
+          setWorkouts(mapClassRowsToWorkouts(classData, locationData));
+        }
       } catch (error) {
         console.error(error);
       }
     }
 
-    getData();
+    loadInitialCatalog();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Restore the authenticated session
@@ -123,6 +199,10 @@ function App() {
 
         setStoredAuth({token, user: data});
         setUser(data);
+        setCurrentMembership(
+          resolveMembershipFromPlan(data.membership_plan) ||
+            loadCachedMembership(data.email)
+        );
       } catch (error) {
         console.error(error);
         clearStoredAuth();
@@ -166,11 +246,39 @@ function App() {
   }, [user]);
 
   /**
-   * Saves the authenticated user across all supported roles.
+   * Saves the authenticated user across all supported roles and restores active membership.
    */
   function login(result) {
     setStoredAuth({token: result.token, user: result.user});
     setUser(result.user);
+    setCurrentMembership(
+      resolveMembershipFromPlan(result.user?.membership_plan) ||
+        loadCachedMembership(result.user?.email)
+    );
+  }
+
+  /**
+   * Activates and persists the customer's selected membership plan to backend DB
+   * (with localStorage fallback when offline).
+   *
+   * @param {Object} membership - Selected membership object from memberships.js.
+   */
+  async function selectMembership(membership) {
+    setCurrentMembership(membership);
+    saveCachedMembership(user?.email, membership?.name);
+
+    const res = await apiRequest('/auth/membership', {
+      method: 'PATCH',
+      body: {membership_plan: membership?.name || null},
+    });
+
+    if (res.ok && res.data) {
+      const token = sessionStorage.getItem('token');
+      setUser(res.data);
+      if (token) {
+        setStoredAuth({token, user: res.data});
+      }
+    }
   }
 
   // Match workouts with the customers bookings
@@ -278,10 +386,10 @@ function App() {
 
         setBookings((bookings) => [...bookings, booking]);
 
-        setWorkouts((workouts) =>
-          workouts.map((item) =>
+        setWorkouts((prevWorkouts) =>
+          prevWorkouts.map((item) =>
             item.id === workout.id
-              ? {...item, spotsLeft: item.spotsLeft - 1}
+              ? {...item, spotsLeft: Math.max(0, item.spotsLeft - 1)}
               : item
           )
         );
@@ -289,6 +397,7 @@ function App() {
         removeWorkout(workout.id);
       }
 
+      await refreshWorkouts(locations);
       return true;
     } catch (error) {
       alert(error.message);
@@ -310,18 +419,22 @@ function App() {
         },
       });
 
-      setBookings((bookings) =>
-        bookings.map((item) => (item.booking_id === bookingId ? booking : item))
+      setBookings((prevBookings) =>
+        prevBookings.map((item) =>
+          item.booking_id === bookingId ? booking : item
+        )
       );
 
-      setWorkouts((workouts) =>
-        workouts.map((item) =>
+      setWorkouts((prevWorkouts) =>
+        prevWorkouts.map((item) =>
           item.id === booking.class_info.id &&
           item.eventDate === booking.class_info.date
             ? {...item, spotsLeft: item.spotsLeft + 1}
             : item
         )
       );
+
+      await refreshWorkouts(locations);
     } catch (error) {
       alert(error.message);
     }
@@ -407,7 +520,7 @@ function App() {
             element={
               <CustomerMembership
                 currentMembership={currentMembership}
-                onSelect={setCurrentMembership}
+                onSelect={selectMembership}
               />
             }
           />

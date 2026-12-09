@@ -4,7 +4,7 @@ import DashboardNav from './DashboardNav';
 import Footer from './Footer';
 
 const customerLinks = [
-  {to: '/asiakas', label: 'Yleisnäkymä'},
+  {to: '/asiakas', label: 'Yleisnäkymä', end: true},
   {to: '/asiakas/varaa', label: 'Varaa tunti'},
   {to: '/asiakas/aikataulu', label: 'Minun aikatauluni'},
   {to: '/asiakas/varauskori', label: 'Varauskori'},

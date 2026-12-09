@@ -11,6 +11,11 @@ import Button from './Button';
  * @returns Workout card component.
  */
 function WorkoutCard({workout, selected, onBook, isPublic = false}) {
+  const displaySpots =
+    selected && !workout.booked
+      ? Math.max(0, workout.spotsLeft - 1)
+      : workout.spotsLeft;
+
   return (
     <article className="flex flex-col md:flex-row bg-white rounded-lg shadow-sm overflow-hidden">
       <div
@@ -32,27 +37,28 @@ function WorkoutCard({workout, selected, onBook, isPublic = false}) {
         <p>Hinta: {workout.price} €</p>
       </div>
       <div className="flex flex-col justify-center items-center gap-3 p-6">
+        <p
+          className={
+            displaySpots <= 3 ? 'text-red-600 font-medium' : 'text-green-700'
+          }
+        >
+          {displaySpots} paikkaa jäljellä
+        </p>
+
         {workout.booked && !isPublic ? (
           <>
-            <p className="text-green-700">Varaus vahvistettu.</p>
+            <p className="text-sm text-green-700 font-semibold">
+              Varaus vahvistettu.
+            </p>
             <Button to="/asiakas/aikataulu">Tarkastele</Button>
           </>
         ) : (
-          <>
-            <p
-              className={
-                workout.spotsLeft <= 3 ? 'text-red-600' : 'text-green-700'
-              }
-            >
-              {workout.spotsLeft} paikkaa jäljellä
-            </p>
-            <Button
-              onClick={() => onBook(workout.id)}
-              disabled={selected || workout.spotsLeft === 0}
-            >
-              {isPublic ? 'Ilmoittaudu' : selected ? 'Valittu' : 'Varaa'}
-            </Button>
-          </>
+          <Button
+            onClick={() => onBook(workout.id)}
+            disabled={selected || workout.spotsLeft === 0}
+          >
+            {isPublic ? 'Ilmoittaudu' : selected ? 'Valittu' : 'Varaa'}
+          </Button>
         )}
       </div>
     </article>
