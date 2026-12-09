@@ -1,25 +1,32 @@
 {
-  "name": "backend",
+  "name": "pulse-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "Pulse Training & Boulder: Express REST API (CHMOD777)",
+  "type": "module",
+  "main": "src/app.js",
   "scripts": {
-    "dev": "nodemon app.js",
-    "start": "node app.js",
+    "start": "node src/app.js",
+    "dev": "node --watch src/app.js",
+    "production": "pm2 delete pulse-api; pm2 start src/app.js --name pulse-api",
+    "create-admin": "node scripts/create-admin.js",
+    "test:api": "node scripts/smoke-test.js",
     "lint": "eslint ."
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "module",
   "dependencies": {
-    "express": "^5.3.0"
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "nodemon": "^3.1.14",
-    "prettier": "3.10.1"
+    "prettier": "^3.10.1"
   }
 }

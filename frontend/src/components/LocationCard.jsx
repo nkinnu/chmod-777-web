@@ -15,24 +15,10 @@ function LocationCard({location}) {
         <div>
           <h3 className="font-bold">Osoite</h3>
           <p>{location.address}</p>
-          <p>{location.city}</p>
         </div>
         <div>
           <h3 className="font-bold mb-2">Aukioloajat</h3>
-          <div className="space-y-1">
-            <div className="flex justify-between">
-              <span>Ma-Pe</span>
-              <span>{location.weekdays}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>La</span>
-              <span>{location.saturday}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Su</span>
-              <span>{location.sunday}</span>
-            </div>
-          </div>
+          <p>{location.opening_hours}</p>
         </div>
       </div>
     </article>

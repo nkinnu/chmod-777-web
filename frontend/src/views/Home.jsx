@@ -1,13 +1,12 @@
 import Button from '../components/Button';
 import LocationCard from '../components/LocationCard';
-import locations from '../data/locations';
 
 /**
  * Displays the public home page.
  *
  * @returns Home view.
  */
-function Home() {
+function Home({locations}) {
   return (
     <div className="space-y-10">
       <section className="bg-dark text-white rounded-lg p-12 text-center space-y-6">

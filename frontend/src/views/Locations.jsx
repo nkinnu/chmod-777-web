@@ -1,14 +1,13 @@
 import {useState} from 'react';
 import LocationCard from '../components/LocationCard';
 import Button from '../components/Button';
-import locations from '../data/locations';
 
 /**
  * Displays and filters available locations.
  *
  * @returns Public locations view.
  */
-function Locations() {
+function Locations({locations}) {
   const [search, setSearch] = useState('');
 
   // Filter locations by name

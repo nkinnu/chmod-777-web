@@ -4,13 +4,11 @@ import Button from '../components/Button';
  * Displays the customers dashboard.
  *
  * @param {Object} props - Component props.
- * @param {Array} props.workouts - Workout.information.
+ * @param {Array} props.bookedWorkouts - Upcoming bookings.
  * @param {Object} props.currentMembership - Current membership.
  * @returns Customer dashboard view.
  */
-function CustomerDashboard({workouts, currentMembership}) {
-  const bookedWorkouts = workouts.filter((workout) => workout.booked);
-
+function CustomerDashboard({bookedWorkouts, currentMembership}) {
   return (
     <div className="space-y-8">
       <section>
@@ -23,7 +21,7 @@ function CustomerDashboard({workouts, currentMembership}) {
         <div className="space-y-4">
           {bookedWorkouts.map((workout) => (
             <div
-              key={workout.id}
+              key={workout.bookingId}
               className="flex overflow-hidden rounded-lg bg-white shadow-sm"
             >
               <div className="bg-primary w-32 shrink-0 p-4 text-center flex flex-col justify-center">
@@ -33,7 +31,8 @@ function CustomerDashboard({workouts, currentMembership}) {
               <div className="p-6">
                 <h2 className="text-xl font-bold">{workout.name}</h2>
                 <p>
-                  {workout.time} - {workout.duration} min
+                  {workout.time}
+                  {workout.duration && ` - ${workout.duration} min`}
                 </p>
                 <p>{workout.location}</p>
                 <p className="text-green-700 mt-2">Varaus vahvistettu</p>
@@ -58,7 +57,7 @@ function CustomerDashboard({workouts, currentMembership}) {
           <Button className="py-6!" disabled>
             Vuokrat
           </Button>
-          <Button className="py-6!" disabled>
+          <Button to="/asiakas/profiili" className="py-6!">
             Omat tiedot
           </Button>
         </div>
